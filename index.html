@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта Удмуртской Республики — метки по домам</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --paper: #f7f5f2;
+    --ink: #1c1b1a;
+    --muted: #6b6762;
+    --line: #dcd7d0;
+    --red: #b3262e;
+    --red-dark: #8f1d24;
+    --panel-w: 340px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #1d1c1b;
+      --ink: #f1eeea;
+      --muted: #a29d96;
+      --line: #3a3835;
+      --red: #e0525a;
+      --red-dark: #c63e47;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--paper); color: var(--ink);
+    display: grid; grid-template-columns: var(--panel-w) 1fr; overflow: hidden;
+  }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+
+  /* Боковая панель */
+  aside {
+    display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--line); background: var(--paper);
+    z-index: 1000;
+  }
+  header {
+    padding: 18px 18px 14px;
+    border-top: 6px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+    position: relative;
+  }
+  header::before { /* красная полоса — цвета флага Удмуртии: чёрный, белый, красный */
+    content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 3px; background: var(--red);
+  }
+  h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; font-weight: 700; }
+  .status { margin: 0; font-size: 13px; color: var(--muted); }
+  .status.demo { color: var(--red); }
+
+  form.search { display: flex; gap: 6px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  input[type=search], input[type=text], textarea, select {
+    width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+    background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  button {
+    font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+    border-radius: 6px; border: 1px solid var(--ink); background: transparent; color: var(--ink);
+    padding: 8px 12px;
+  }
+  button.primary { background: var(--red); border-color: var(--red); color: #fff; }
+  button.primary:hover { background: var(--red-dark); border-color: var(--red-dark); }
+  button:disabled { opacity: .6; cursor: wait; }
+  button.danger { border-color: var(--line); color: var(--muted); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 999px; cursor: pointer; background: transparent; color: var(--ink);
+  }
+  .chip[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .hint { margin: 0; padding: 10px 18px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+
+  ul#list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+  ul#list li { border-bottom: 1px solid var(--line); }
+  ul#list button {
+    width: 100%; text-align: left; border: 0; border-radius: 0; padding: 12px 18px; display: block;
+  }
+  ul#list button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .li-title { font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .li-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
+  .empty { padding: 18px; font-size: 14px; color: var(--muted); }
+
+  /* Карта */
+  #map { height: 100%; width: 100%; background: #e8e4dc; }
+  .map-msg { padding: 24px; font-size: 15px; max-width: 420px; }
+  .pf, .pv { min-width: 230px; color: #1c1b1a; font-family: inherit; }
+  .pf label { display: block; font-size: 12.5px; color: #55514c; margin: 8px 0 3px; }
+  .pf .row { display: flex; gap: 6px; margin-top: 10px; }
+  .pf input, .pf textarea, .pf select { color: #1c1b1a; border-color: #cfc9c0; background: #fff; }
+  .pf .coords { font-size: 12px; color: #6b6762; margin: 0; }
+  .pv h3 { margin: 0 0 4px; font-size: 16px; }
+  .pv p { margin: 4px 0; font-size: 14px; white-space: pre-wrap; }
+  .pv .meta { font-size: 12px; color: #6b6762; }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 8px;
+    font-size: 14px; z-index: 3000; max-width: 90vw;
+  }
+  .toast[hidden] { display: none; }
+
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 1fr 42vh; }
+    #map { grid-row: 1; }
+    aside { grid-row: 2; border-right: 0; border-top: 1px solid var(--line); }
+    header { padding: 10px 14px 8px; }
+    h1 { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <header>
+    <h1>Карта Удмуртии</h1>
+    <p class="status" id="status">Подключение…</p>
+  </header>
+
+  <form class="search" id="searchForm" role="search">
+    <input type="search" id="q" placeholder="Адрес: Ижевск, Удмуртская 255" aria-label="Поиск адреса" autocomplete="off">
+    <button class="primary" type="submit">Найти</button>
+  </form>
+
+  <div class="filters" id="filters" aria-label="Фильтр по типам"></div>
+
+  <p class="hint">Приблизьте карту до нужного дома и нажмите на него — появится форма новой метки.</p>
+
+  <ul id="list"></ul>
+</aside>
+
+<div id="map" role="application" aria-label="Карта Удмуртской Республики"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ================== НАСТРОЙКИ ================== */
+// Ключ Яндекса: https://developer.tech.yandex.ru → «Подключить API» → «JavaScript API и HTTP Геокодер».
+// В поле «Ограничение по HTTP Referer» укажите адрес сайта: https://ВАШ-ЛОГИН.github.io/*
+const YANDEX_API_KEY    = "f03a9957-af18-4382-923d-53ff0f49b5aa";
+
+// Supabase: Project Settings → API
+const SUPABASE_URL      = "";   // например "https://abcdxyz.supabase.co"
+const SUPABASE_ANON_KEY = "";   // публичный ключ "anon public"
+const ALLOW_DELETE      = false; // true — только если включили политику marks_delete в schema.sql
+/* =============================================== */
+
+const CATEGORIES = {
+  visit:  { label: "Посещено",  color: "#2f7d4f" },
+  todo:   { label: "Обойти",    color: "#c27a12" },
+  problem:{ label: "Проблема",  color: "#b3262e" },
+  other:  { label: "Другое",    color: "#3f5f8f" }
+};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+
+/* ---------- Хранилище: Supabase, либо локальный демо-режим ---------- */
+const hasDb = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+const sb = hasDb ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const store = {
+  async list() {
+    if (hasDb) {
+      const { data, error } = await sb.from("marks").select("*").order("created_at", { ascending: false }).limit(5000);
+      if (error) throw error;
+      return data;
+    }
+    try { return JSON.parse(localStorage.getItem("marks_demo") || "[]"); } catch { return []; }
+  },
+  async add(m) {
+    if (hasDb) {
+      const { data, error } = await sb.from("marks").insert(m).select().single();
+      if (error) throw error;
+      return data;
+    }
+    const all = await this.list();
+    const row = { ...m, id: Date.now(), created_at: new Date().toISOString() };
+    all.unshift(row);
+    try { localStorage.setItem("marks_demo", JSON.stringify(all)); } catch {}
+    return row;
+  },
+  async remove(id) {
+    if (hasDb) {
+      const { error } = await sb.from("marks").delete().eq("id", id);
+      if (error) throw error;
+      return;
+    }
+    const all = (await this.list()).filter(x => x.id !== id);
+    try { localStorage.setItem("marks_demo", JSON.stringify(all)); } catch {}
+  }
+};
+
+/* ---------- Служебное ---------- */
+let toastTimer;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, 3500);
+}
+function setStatus(text, warn) {
+  const st = $("status");
+  st.textContent = text;
+  st.classList.toggle("demo", Boolean(warn));
+}
+
+/* ---------- Загрузка Яндекс.Карт ---------- */
+if (!YANDEX_API_KEY) {
+  $("map").innerHTML = '<div class="map-msg"><b>Нужен ключ Яндекс.Карт.</b><br>Получите его на developer.tech.yandex.ru (сервис «JavaScript API и HTTP Геокодер») и впишите в YANDEX_API_KEY в начале скрипта index.html.</div>';
+  setStatus("Карта не загружена: нет ключа Яндекса", true);
+} else {
+  const s = document.createElement("script");
+  s.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(YANDEX_API_KEY) + "&lang=ru_RU";
+  s.onload = () => ymaps.ready(startApp);
+  s.onerror = () => { setStatus("Не удалось загрузить Яндекс.Карты", true); };
+  document.head.appendChild(s);
+}
+
+function startApp() {
+  // Примерные границы Удмуртии: [юго-запад], [северо-восток]
+  const BOUNDS = [[55.85, 51.15], [58.60, 54.35]];
+  const inBounds = c => c[0] >= BOUNDS[0][0] && c[0] <= BOUNDS[1][0] && c[1] >= BOUNDS[0][1] && c[1] <= BOUNDS[1][1];
+
+  const map = new ymaps.Map("map", {
+    center: [57.2, 52.75],
+    zoom: 8,
+    controls: ["zoomControl", "typeSelector", "scaleLine", "fullscreenControl"]
+  }, {
+    restrictMapArea: [[55.3, 50.6], [59.1, 54.9]],
+    minZoom: 7,
+    suppressMapOpenBlock: true
+  });
+  map.setBounds(BOUNDS, { checkZoomRange: true });
+
+  // Настоящая граница республики из данных Яндекса
+  ymaps.borders.load("RU", { lang: "ru", quality: 2 }).then(fc => {
+    const f = fc.features.find(x => /удмурт/i.test(x.properties.name || ""));
+    if (!f) return;
+    map.geoObjects.add(new ymaps.GeoObject(f, {
+      fill: false, strokeColor: "#b3262e", strokeWidth: 2.5, strokeStyle: "shortdash", interactivityModel: "default#transparent"
+    }));
+  }).catch(() => {});
+
+  /* ---------- Метки ---------- */
+  let marks = [];
+  const placemarkById = new Map();
+  const group = new ymaps.GeoObjectCollection();
+  map.geoObjects.add(group);
+  const activeCats = new Set(Object.keys(CATEGORIES));
+
+  function viewHtml(m) {
+    const cat = CATEGORIES[m.category] || CATEGORIES.other;
+    const date = new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+    return `<div class="pv">
+      <h3>${esc(m.title)}</h3>
+      <p class="meta"><span class="dot" style="background:${cat.color}"></span> ${esc(cat.label)} · ${esc(date)}</p>
+      ${m.address ? `<p class="meta">${esc(m.address)}</p>` : ""}
+      ${m.note ? `<p>${esc(m.note)}</p>` : ""}
+      ${ALLOW_DELETE ? `<div class="row"><button class="danger" data-del="${m.id}">Удалить метку</button></div>` : ""}
+    </div>`;
+  }
+
+  function addToMap(m) {
+    const cat = CATEGORIES[m.category] || CATEGORIES.other;
+    const pm = new ymaps.Placemark([m.lat, m.lng],
+      { hintContent: esc(m.title), balloonContentBody: viewHtml(m) },
+      { preset: "islands#circleDotIcon", iconColor: cat.color });
+    placemarkById.set(m.id, pm);
+  }
+
+  function render() {
+    group.removeAll();
+    const ul = $("list");
+    ul.innerHTML = "";
+    const shown = marks.filter(m => activeCats.has(m.category));
+    shown.forEach(m => group.add(placemarkById.get(m.id)));
+
+    if (!shown.length) {
+      ul.innerHTML = `<li class="empty">${marks.length ? "Нет меток в выбранных типах." : "Меток пока нет. Нажмите на любой дом на карте."}</li>`;
+      return;
+    }
+    shown.forEach(m => {
+      const cat = CATEGORIES[m.category] || CATEGORIES.other;
+      const li = document.createElement("li");
+      li.innerHTML = `<button type="button"><span class="li-title"><span class="dot" style="background:${cat.color}"></span>${esc(m.title)}</span>
+        <span class="li-sub">${esc(m.address || m.lat.toFixed(5) + ", " + m.lng.toFixed(5))}</span></button>`;
+      li.firstChild.addEventListener("click", () => {
+        map.setCenter([m.lat, m.lng], Math.max(map.getZoom(), 18), { duration: 300 }).then(() => placemarkById.get(m.id).balloon.open());
+      });
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------- Фильтры ---------- */
+  const filtersEl = $("filters");
+  Object.entries(CATEGORIES).forEach(([key, c]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", "true");
+    b.innerHTML = `<span class="dot" style="background:${c.color}"></span>${esc(c.label)}`;
+    b.addEventListener("click", () => {
+      activeCats.has(key) ? activeCats.delete(key) : activeCats.add(key);
+      b.setAttribute("aria-pressed", activeCats.has(key));
+      render();
+    });
+    filtersEl.appendChild(b);
+  });
+
+  /* ---------- Добавление метки ---------- */
+  let draft = null;
+  const clearDraft = () => { if (draft) { map.geoObjects.remove(draft); draft = null; } };
+  map.balloon.events.add("close", clearDraft);
+
+  async function reverseGeocode(coords) {
+    try {
+      const res = await ymaps.geocode(coords, { kind: "house", results: 1 });
+      const g = res.geoObjects.get(0);
+      return g ? g.getAddressLine() : "";
+    } catch { return ""; }
+  }
+
+  map.events.add("click", async e => {
+    const coords = e.get("coords");
+    clearDraft();
+    if (!inBounds(coords)) { toast("Эта точка за пределами Удмуртии"); return; }
+    const [lat, lng] = coords;
+
+    draft = new ymaps.Placemark(coords, {}, { preset: "islands#grayCircleDotIcon", interactivityModel: "default#transparent" });
+    map.geoObjects.add(draft);
+
+    const opts = Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join("");
+    const html = `<form class="pf" id="pf">
+        <p class="coords">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
+        <label for="pf-addr">Адрес</label>
+        <input type="text" id="pf-addr" name="address" maxlength="200" placeholder="Определяется…">
+        <label for="pf-title">Название метки</label>
+        <input type="text" id="pf-title" name="title" maxlength="120" required>
+        <label for="pf-cat">Тип</label>
+        <select id="pf-cat" name="category">${opts}</select>
+        <label for="pf-note">Заметка</label>
+        <textarea id="pf-note" name="note" maxlength="2000"></textarea>
+        <div class="row">
+          <button class="primary" type="submit">Сохранить</button>
+          <button type="button" id="pf-cancel">Отмена</button>
+        </div></form>`;
+
+    await map.balloon.open(coords, { contentBody: html }, { closeButton: true, autoPan: true });
+    const form = $("pf");
+    if (!form) return;
+    form.title.focus();
+    $("pf-cancel").addEventListener("click", () => map.balloon.close());
+
+    reverseGeocode(coords).then(addr => {
+      const f = $("pf-addr");
+      if (f) { f.value = addr; f.placeholder = "Адрес не определён"; }
+    });
+
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const btn = form.querySelector("button.primary");
+      btn.disabled = true;
+      try {
+        const row = await store.add({
+          title: form.title.value.trim(),
+          note: form.note.value.trim() || null,
+          category: form.category.value,
+          address: form.address.value.trim() || null,
+          lat, lng
+        });
+        map.balloon.close();
+        marks.unshift(row);
+        addToMap(row);
+        render();
+        placemarkById.get(row.id).balloon.open();
+        setStatus(hasDb ? `База подключена · меток: ${marks.length}` : $("status").textContent, !hasDb);
+        toast("Метка сохранена");
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        toast("Не удалось сохранить: " + (err.message || "ошибка сети"));
+      }
+    });
+  });
+
+  // Удаление (если разрешено)
+  document.addEventListener("click", async e => {
+    const id = e.target?.dataset?.del;
+    if (!id || !ALLOW_DELETE) return;
+    if (!confirm("Удалить метку?")) return;
+    try {
+      await store.remove(Number(id));
+      marks = marks.filter(m => String(m.id) !== id);
+      placemarkById.delete(Number(id));
+      map.balloon.close();
+      render();
+      toast("Метка удалена");
+    } catch (err) { toast("Не удалось удалить: " + err.message); }
+  });
+
+  /* ---------- Поиск адреса ---------- */
+  $("searchForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const q = $("q").value.trim();
+    if (!q) return;
+    try {
+      const res = await ymaps.geocode(q, { boundedBy: BOUNDS, strictBounds: true, results: 1 });
+      const g = res.geoObjects.get(0);
+      if (!g) { toast("Адрес не найден. Уточните город, улицу и номер дома"); return; }
+      map.setCenter(g.geometry.getCoordinates(), 18, { duration: 400 });
+    } catch { toast("Поиск недоступен. Проверьте ключ и соединение"); }
+  });
+
+  /* ---------- Старт ---------- */
+  (async function init() {
+    try {
+      marks = await store.list();
+      marks.forEach(addToMap);
+      render();
+      if (hasDb) setStatus(`База подключена · меток: ${marks.length}`);
+      else setStatus("Демо-режим: метки хранятся только в этом браузере. Подключите Supabase (см. README).", true);
+    } catch (err) {
+      console.error(err);
+      setStatus("Не удалось загрузить метки из базы", true);
+    }
+  })();
+}
+</script>
+</body>
+</html>
