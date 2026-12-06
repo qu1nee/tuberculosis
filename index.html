@@ -103,6 +103,10 @@
   .pin::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #fff; }
   .leaflet-popup-content { margin: 12px 14px; color: #1c1b1a; }
   .leaflet-popup-content .pf, .leaflet-popup-content .pv { min-width: 0; }
+  .addrow { padding: 12px 18px 0; }
+  .addrow button { width: 100%; padding: 10px 12px; }
+  .addrow button.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  #map.adding, #map.adding.leaflet-grab, #map.adding .leaflet-grab { cursor: crosshair; }
   .map-btn { cursor: pointer; background: #fff; color: #1c1b1a; border: 0; border-radius: 6px; padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
   .map-msg { padding: 24px; font-size: 15px; max-width: 420px; }
   .pf, .pv { min-width: 230px; color: #1c1b1a; font-family: inherit; }
@@ -146,6 +150,8 @@
     <input type="search" id="q" placeholder="Адрес: Ижевск, Удмуртская 255" aria-label="Поиск адреса" autocomplete="off">
     <button class="primary" type="submit">Найти</button>
   </form>
+
+  <div class="addrow"><button type="button" class="primary" id="addBtn">+ Добавить отметку</button></div>
 
   <p class="hint" id="hint">Приблизьте карту и нажмите на метку, чтобы увидеть информацию о доме.</p>
 
@@ -213,16 +219,31 @@ function toast(text) {
 function setStatus(text, warn) { const st = $("status"); st.textContent = text; st.classList.toggle("demo", Boolean(warn)); }
 
 /* ---------- Вход администратора ---------- */
-let isAdmin = false;
+let isAdmin = false, addMode = false;
+function updateAddUi() {
+  const mapEl = $("map");
+  if (mapEl) mapEl.classList.toggle("adding", addMode);
+  $("addBtn").classList.toggle("on", addMode);
+  $("addBtn").textContent = addMode ? "Нажмите на дом на карте (отмена)" : "+ Добавить отметку";
+  $("hint").textContent = !isAdmin
+    ? "Чтобы добавлять отметки, войдите как администратор. Нажмите на красную метку, чтобы увидеть информацию о доме."
+    : addMode
+      ? "Приблизьтесь к нужному дому и нажмите на него — откроется форма записи."
+      : "Нажмите «Добавить отметку», затем на дом на карте.";
+}
+function setAddMode(on) { addMode = Boolean(on) && isAdmin; updateAddUi(); }
 function applySession(session) {
   isAdmin = Boolean(session);
   document.body.classList.toggle("is-admin", isAdmin);
   $("loginBtn").hidden = isAdmin;
   $("who").textContent = isAdmin ? "Вы вошли: " + (session.user.email || "администратор") : "";
-  $("hint").textContent = isAdmin
-    ? "Режим администратора: приблизьте карту и нажмите на дом, чтобы добавить метку с информацией."
-    : "Приблизьте карту и нажмите на метку, чтобы увидеть информацию о доме.";
+  if (!isAdmin) addMode = false;
+  updateAddUi();
 }
+$("addBtn").addEventListener("click", () => {
+  if (!isAdmin) { $("loginBtn").click(); return; }
+  setAddMode(!addMode);
+});
 sb.auth.getSession().then(({ data }) => applySession(data.session));
 sb.auth.onAuthStateChange((_e, session) => applySession(session));
 
@@ -240,20 +261,31 @@ $("loginForm").addEventListener("submit", async e => {
 });
 
 /* ---------- Граница республики (OpenStreetMap, relation 221188) ---------- */
+function extractRings(g) { // любой GeoJSON -> массив внешних контуров [[lng, lat], ...]
+  if (!g) return [];
+  if (g.type === "Feature") return extractRings(g.geometry);
+  if (g.type === "FeatureCollection") return g.features.flatMap(extractRings);
+  if (g.type === "GeometryCollection") return g.geometries.flatMap(extractRings);
+  if (g.type === "Polygon") return [g.coordinates[0]];
+  if (g.type === "MultiPolygon") return g.coordinates.map(p => p[0]);
+  return [];
+}
 async function loadBorder() {
   try { const c = JSON.parse(localStorage.getItem("ud_border_v1") || "null"); if (c && c.length) return c; } catch {}
-  const q = "https://nominatim.openstreetmap.org/";
+  const N = "https://nominatim.openstreetmap.org/";
   const pick = list => (list || []).find(x => x.geojson && /Polygon/.test(x.geojson.type) && /удмурт/i.test(x.display_name || x.name || ""));
-  let item;
-  try {
-    item = pick(await (await fetch(q + "lookup?format=jsonv2&accept-language=ru&polygon_geojson=1&polygon_threshold=0.001&osm_ids=R221188")).json());
-    if (!item) item = pick(await (await fetch(q + "search?format=jsonv2&accept-language=ru&polygon_geojson=1&polygon_threshold=0.001&limit=5&q=" + encodeURIComponent("Удмуртская Республика"))).json());
-  } catch { return null; }
-  if (!item) return null;
-  const g = item.geojson;
-  const rings = (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).map(p => p[0]); // [lng, lat]
-  try { localStorage.setItem("ud_border_v1", JSON.stringify(rings)); } catch {}
-  return rings;
+  const sources = [
+    async () => pick(await (await fetch(N + "lookup?format=jsonv2&accept-language=ru&polygon_geojson=1&polygon_threshold=0.001&osm_ids=R221188")).json())?.geojson,
+    async () => (await (await fetch("https://polygons.openstreetmap.fr/get_geojson.py?id=221188&params=0")).json()),
+    async () => pick(await (await fetch(N + "search?format=jsonv2&accept-language=ru&polygon_geojson=1&polygon_threshold=0.001&limit=5&q=" + encodeURIComponent("Удмуртская Республика"))).json())?.geojson
+  ];
+  for (const src of sources) {
+    try {
+      const rings = extractRings(await src()).filter(r => r && r.length > 20);
+      if (rings.length) { try { localStorage.setItem("ud_border_v1", JSON.stringify(rings)); } catch {} return rings; }
+    } catch {}
+  }
+  return null;
 }
 function pointInRing(lat, lng, ring) { // ring: [[lng, lat], ...]
   let inside = false;
@@ -267,8 +299,8 @@ function pointInRing(lat, lng, ring) { // ring: [[lng, lat], ...]
 /* ---------- Карта ---------- */
 const BOUNDS = L.latLngBounds([55.85, 51.15], [58.60, 54.35]);
 
-const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; участники <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>" });
-const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Снимки: Esri, Maxar, Earthstar Geographics" });
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, bounds: BOUNDS.pad(0.05), attribution: "&copy; участники <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>" });
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, bounds: BOUNDS.pad(0.05), attribution: "Снимки: Esri, Maxar, Earthstar Geographics" });
 
 const map = L.map("map", {
   layers: [osm], minZoom: 6, maxZoom: 19, zoomSnap: 0.5,
@@ -294,8 +326,7 @@ map.addControl(new AllCtl());
 
 // Граница: серая заливка вокруг республики + красная линия
 let borderRings = [];
-loadBorder().then(rings => {
-  if (!rings) { toast("Не удалось загрузить границу республики"); return; }
+function drawBorder(rings) {
   borderRings = rings;
   const holes = rings.map(r => r.map(([lng, lat]) => [lat, lng]));
   const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
@@ -304,7 +335,14 @@ loadBorder().then(rings => {
     L.polyline(r, { color: "#ffffff", weight: 8, opacity: 0.9, interactive: false, lineJoin: "round" }).addTo(map);
     L.polyline(r, { color: RED, weight: 4, interactive: false, lineJoin: "round" }).addTo(map);
   });
-});
+}
+(function tryBorder(attempt) {
+  loadBorder().then(rings => {
+    if (rings) { drawBorder(rings); return; }
+    if (attempt < 3) { setTimeout(() => tryBorder(attempt + 1), 4000 * attempt); return; }
+    toast("Не удалось загрузить границу республики. Обновите страницу позже");
+  });
+})(1);
 const insideRepublic = ll => !borderRings.length || borderRings.some(r => pointInRing(ll.lat, ll.lng, r));
 
 /* ---------- Метки ---------- */
@@ -360,7 +398,7 @@ function applyRows(rows) {
 /* ---------- Добавление метки (только администратор) ---------- */
 let draft = null, formPopup = null;
 const clearDraft = () => { if (draft) { map.removeLayer(draft); draft = null; } };
-map.on("popupclose", e => { if (e.popup === formPopup) { clearDraft(); formPopup = null; } });
+map.on("popupclose", e => { if (e.popup === formPopup) { clearDraft(); formPopup = null; setAddMode(false); } });
 
 async function reverseGeocode(lat, lng) {
   try {
@@ -374,7 +412,7 @@ async function reverseGeocode(lat, lng) {
 }
 
 map.on("click", e => {
-  if (!isAdmin) return;
+  if (!isAdmin || !addMode) return;
   clearDraft();
   if (!BOUNDS.contains(e.latlng) || !insideRepublic(e.latlng)) { toast("Эта точка за пределами Удмуртии"); return; }
   const { lat, lng } = e.latlng;
@@ -416,6 +454,7 @@ map.on("click", e => {
         lat, lng
       });
       map.closePopup();
+      setAddMode(false);
       if (!markerById.has(row.id)) { addMarker(row); marks = [row, ...marks]; renderList(); }
       markerById.get(row.id).openPopup();
       toast("Метка сохранена");
