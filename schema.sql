@@ -1,36 +1,31 @@
--- Выполните этот скрипт в Supabase: SQL Editor → New query → Run
+-- Supabase → SQL Editor → New query → вставить всё → Run
+-- ВНИМАНИЕ: старая таблица marks (если была) пересоздаётся, её метки удалятся.
 
-create table if not exists public.marks (
-  id          bigint generated always as identity primary key,
-  title       text        not null check (char_length(title) between 1 and 120),
-  note        text        check (char_length(note) <= 2000),
-  category    text        not null default 'other',
-  address     text,
-  lat         double precision not null check (lat between 55 and 59),
-  lng         double precision not null check (lng between 50 and 55),
-  created_at  timestamptz not null default now()
+drop table if exists public.marks;
+
+create table public.marks (
+  id         bigint generated always as identity primary key,
+  title      text not null,              -- название / номер дома
+  info       text,                       -- информация о доме
+  address    text,                       -- адрес
+  lat        double precision not null,
+  lng        double precision not null,
+  created_at timestamptz not null default now()
 );
 
-create index if not exists marks_geo_idx on public.marks (lat, lng);
-
--- Защита на уровне строк (RLS)
 alter table public.marks enable row level security;
 
--- Читать метки может любой посетитель сайта
-drop policy if exists "marks_read" on public.marks;
-create policy "marks_read" on public.marks
-  for select to anon using (true);
+-- Смотреть метки может любой посетитель
+create policy "everyone reads" on public.marks
+  for select to anon, authenticated using (true);
 
--- Добавлять метки может любой посетитель сайта
-drop policy if exists "marks_insert" on public.marks;
-create policy "marks_insert" on public.marks
-  for insert to anon with check (true);
+-- Добавлять и удалять метки может только вошедший администратор
+create policy "admin writes" on public.marks
+  for all to authenticated using (true) with check (true);
 
--- Удаление по умолчанию ЗАПРЕЩЕНО.
--- Если нужно, чтобы посетители могли удалять метки, раскомментируйте
--- политику ниже и поставьте ALLOW_DELETE = true в index.html.
--- Внимание: тогда любой сможет удалить любую метку.
---
--- drop policy if exists "marks_delete" on public.marks;
--- create policy "marks_delete" on public.marks
---   for delete to anon using (true);
+-- Чтобы новые метки появлялись у других посетителей сразу, без перезагрузки
+do $$
+begin
+  alter publication supabase_realtime add table public.marks;
+exception when duplicate_object then null;
+end $$;

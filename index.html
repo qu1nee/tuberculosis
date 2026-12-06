@@ -73,14 +73,16 @@
   button:disabled { opacity: .6; cursor: wait; }
   button.danger { border-color: var(--line); color: var(--muted); }
 
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 13px;
-    border: 1px solid var(--line); border-radius: 999px; cursor: pointer; background: transparent; color: var(--ink);
-  }
-  .chip[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-
+  .auth { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .auth .who { color: var(--muted); overflow-wrap: anywhere; }
+  .auth button { padding: 5px 10px; font-size: 13px; }
+  body:not(.is-admin) .admin-only { display: none !important; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); padding: 20px; width: min(360px, 92vw); font-family: inherit; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  dialog label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  dialog .err { color: var(--red); font-size: 13px; min-height: 18px; margin: 8px 0 0; }
+  dialog .row { display: flex; gap: 8px; margin-top: 10px; }
   .hint { margin: 0; padding: 10px 18px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
 
   ul#list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
@@ -126,6 +128,11 @@
   <header>
     <h1>Карта Удмуртии</h1>
     <p class="status" id="status">Подключение…</p>
+    <div class="auth">
+      <button type="button" id="loginBtn" class="primary">Вход для администратора</button>
+      <span class="who admin-only" id="who"></span>
+      <button type="button" id="logoutBtn" class="admin-only">Выйти</button>
+    </div>
   </header>
 
   <form class="search" id="searchForm" role="search">
@@ -133,9 +140,7 @@
     <button class="primary" type="submit">Найти</button>
   </form>
 
-  <div class="filters" id="filters" aria-label="Фильтр по типам"></div>
-
-  <p class="hint">Приблизьте карту до нужного дома и нажмите на него — появится форма новой метки.</p>
+  <p class="hint" id="hint">Приблизьте карту и нажмите на метку, чтобы увидеть информацию о доме.</p>
 
   <ul id="list"></ul>
 </aside>
@@ -143,66 +148,53 @@
 <div id="map" role="application" aria-label="Карта Удмуртской Республики"></div>
 <div class="toast" id="toast" hidden></div>
 
+<dialog id="loginDlg">
+  <form id="loginForm" method="dialog">
+    <h2>Вход администратора</h2>
+    <label for="em">Почта</label>
+    <input type="text" id="em" inputmode="email" autocomplete="username" required>
+    <label for="pw">Пароль</label>
+    <input type="password" id="pw" autocomplete="current-password" required style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:8px 10px">
+    <p class="err" id="loginErr" role="alert"></p>
+    <div class="row">
+      <button class="primary" type="submit" id="loginGo">Войти</button>
+      <button type="button" id="loginCancel">Отмена</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ================== НАСТРОЙКИ ================== */
-// Ключ Яндекса: https://developer.tech.yandex.ru → «Подключить API» → «JavaScript API и HTTP Геокодер».
-// В поле «Ограничение по HTTP Referer» укажите адрес сайта: https://ВАШ-ЛОГИН.github.io/*
 const YANDEX_API_KEY    = "f03a9957-af18-4382-923d-53ff0f49b5aa";
-
-// Supabase: Project Settings → API
-const SUPABASE_URL      = "sb_publishable_scNT-iC_cISlyk34kKZCMw_ZC-civTo";   // например "https://abcdxyz.supabase.co"
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjZWVvdmxpdnp0cmNya3R3YmVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NDMzNjMsImV4cCI6MjExMTUxOTM2M30.m-jvBYyoSaKOUnGQJAdWZ3MJCppSSKzGl7Ji4liZYHE" ;   // публичный ключ "anon public"
-const ALLOW_DELETE      = false; // true — только если включили политику marks_delete в schema.sql
+const SUPABASE_URL      = "https://aceeovlivztrcrktwbef.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjZWVvdmxpdnp0cmNya3R3YmVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NDMzNjMsImV4cCI6MjExMTUxOTM2M30.m-jvBYyoSaKOUnGQJAdWZ3MJCppSSKzGl7Ji4liZYHE";
 /* =============================================== */
-
-const CATEGORIES = {
-  visit:  { label: "Посещено",  color: "#2f7d4f" },
-  todo:   { label: "Обойти",    color: "#c27a12" },
-  problem:{ label: "Проблема",  color: "#b3262e" },
-  other:  { label: "Другое",    color: "#3f5f8f" }
-};
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
+const COLOR = "#b3262e";
 
-/* ---------- Хранилище: Supabase, либо локальный демо-режим ---------- */
-const hasDb = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-const sb = hasDb ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const store = {
   async list() {
-    if (hasDb) {
-      const { data, error } = await sb.from("marks").select("*").order("created_at", { ascending: false }).limit(5000);
-      if (error) throw error;
-      return data;
-    }
-    try { return JSON.parse(localStorage.getItem("marks_demo") || "[]"); } catch { return []; }
+    const { data, error } = await sb.from("marks").select("*").order("created_at", { ascending: false }).limit(5000);
+    if (error) throw error;
+    return data;
   },
   async add(m) {
-    if (hasDb) {
-      const { data, error } = await sb.from("marks").insert(m).select().single();
-      if (error) throw error;
-      return data;
-    }
-    const all = await this.list();
-    const row = { ...m, id: Date.now(), created_at: new Date().toISOString() };
-    all.unshift(row);
-    try { localStorage.setItem("marks_demo", JSON.stringify(all)); } catch {}
-    return row;
+    const { data, error } = await sb.from("marks").insert(m).select().single();
+    if (error) throw error;
+    return data;
   },
   async remove(id) {
-    if (hasDb) {
-      const { error } = await sb.from("marks").delete().eq("id", id);
-      if (error) throw error;
-      return;
-    }
-    const all = (await this.list()).filter(x => x.id !== id);
-    try { localStorage.setItem("marks_demo", JSON.stringify(all)); } catch {}
+    const { error, count } = await sb.from("marks").delete({ count: "exact" }).eq("id", id);
+    if (error) throw error;
+    if (!count) throw new Error("нет прав на удаление");
   }
 };
 
-/* ---------- Служебное ---------- */
 let toastTimer;
 function toast(text) {
   const t = $("toast");
@@ -210,91 +202,116 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.hidden = true, 3500);
 }
-function setStatus(text, warn) {
-  const st = $("status");
-  st.textContent = text;
-  st.classList.toggle("demo", Boolean(warn));
+function setStatus(text, warn) { const st = $("status"); st.textContent = text; st.classList.toggle("demo", Boolean(warn)); }
+
+/* ---------- Вход администратора ---------- */
+let isAdmin = false;
+function applySession(session) {
+  isAdmin = Boolean(session);
+  document.body.classList.toggle("is-admin", isAdmin);
+  $("loginBtn").hidden = isAdmin;
+  $("who").textContent = isAdmin ? "Вы вошли: " + (session.user.email || "администратор") : "";
+  $("hint").textContent = isAdmin
+    ? "Режим администратора: приблизьте карту и нажмите на дом, чтобы добавить метку с информацией."
+    : "Приблизьте карту и нажмите на метку, чтобы увидеть информацию о доме.";
 }
+sb.auth.getSession().then(({ data }) => applySession(data.session));
+sb.auth.onAuthStateChange((_e, session) => applySession(session));
+
+const dlg = $("loginDlg");
+$("loginBtn").addEventListener("click", () => { $("loginErr").textContent = ""; dlg.showModal(); $("em").focus(); });
+$("loginCancel").addEventListener("click", () => dlg.close());
+$("logoutBtn").addEventListener("click", async () => { await sb.auth.signOut(); toast("Вы вышли из режима администратора"); });
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("loginGo"); btn.disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
+  btn.disabled = false;
+  if (error) { $("loginErr").textContent = "Неверная почта или пароль"; return; }
+  $("pw").value = ""; dlg.close(); toast("Вход выполнен");
+});
 
 /* ---------- Загрузка Яндекс.Карт ---------- */
-if (!YANDEX_API_KEY) {
-  $("map").innerHTML = '<div class="map-msg"><b>Нужен ключ Яндекс.Карт.</b><br>Получите его на developer.tech.yandex.ru (сервис «JavaScript API и HTTP Геокодер») и впишите в YANDEX_API_KEY в начале скрипта index.html.</div>';
-  setStatus("Карта не загружена: нет ключа Яндекса", true);
-} else {
-  const s = document.createElement("script");
-  s.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(YANDEX_API_KEY) + "&lang=ru_RU";
-  s.onload = () => ymaps.ready(startApp);
-  s.onerror = () => { setStatus("Не удалось загрузить Яндекс.Карты", true); };
-  document.head.appendChild(s);
-}
+const ys = document.createElement("script");
+ys.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(YANDEX_API_KEY) + "&lang=ru_RU";
+ys.onload = () => ymaps.ready(startApp);
+ys.onerror = () => setStatus("Не удалось загрузить Яндекс.Карты", true);
+document.head.appendChild(ys);
 
 function startApp() {
-  // Примерные границы Удмуртии: [юго-запад], [северо-восток]
   const BOUNDS = [[55.85, 51.15], [58.60, 54.35]];
   const inBounds = c => c[0] >= BOUNDS[0][0] && c[0] <= BOUNDS[1][0] && c[1] >= BOUNDS[0][1] && c[1] <= BOUNDS[1][1];
 
   const map = new ymaps.Map("map", {
-    center: [57.2, 52.75],
-    zoom: 8,
+    center: [57.2, 52.75], zoom: 8,
     controls: ["zoomControl", "typeSelector", "scaleLine", "fullscreenControl"]
-  }, {
-    restrictMapArea: [[55.3, 50.6], [59.1, 54.9]],
-    minZoom: 7,
-    suppressMapOpenBlock: true
-  });
-  map.setBounds(BOUNDS, { checkZoomRange: true });
+  }, { restrictMapArea: [[52.5, 47.5], [61.5, 58.0]], minZoom: 5, suppressMapOpenBlock: true });
+  const showAll = () => map.setBounds(BOUNDS, { checkZoomRange: false, zoomMargin: 30, duration: 300 });
+  map.setBounds(BOUNDS, { checkZoomRange: false, zoomMargin: 30 });
 
-  // Настоящая граница республики из данных Яндекса
-  ymaps.borders.load("RU", { lang: "ru", quality: 2 }).then(fc => {
+  const allBtn = new ymaps.control.Button({ data: { content: "Вся республика" }, options: { selectOnClick: false, maxWidth: 160 } });
+  allBtn.events.add("click", showAll);
+  map.controls.add(allBtn, { float: "left" });
+
+  // Граница республики: затемнение вокруг + белая подложка + красная линия
+  let borderPolys = [];
+  ymaps.borders.load("RU", { lang: "ru", quality: 3 }).then(fc => {
     const f = fc.features.find(x => /удмурт/i.test(x.properties.name || ""));
     if (!f) return;
-    map.geoObjects.add(new ymaps.GeoObject(f, {
-      fill: false, strokeColor: "#b3262e", strokeWidth: 2.5, strokeStyle: "shortdash", interactivityModel: "default#transparent"
-    }));
+    const g = f.geometry;
+    const polys = g.type === "MultiPolygon" ? g.coordinates : [g.coordinates];
+    // координаты бывают [широта, долгота] или [долгота, широта]: широта Удмуртии > 55, долгота < 55
+    const fix = ring => ring.map(p => p[0] < 55 ? [p[1], p[0]] : [p[0], p[1]]);
+    const rings = polys.map(p => fix(p[0]));
+    borderPolys = rings.map(r => new ymaps.geometry.Polygon([r]));
+
+    const world = [[84, -179.9], [84, 179.9], [-84, 179.9], [-84, -179.9]];
+    const transparent = { interactivityModel: "default#transparent" };
+    map.geoObjects.add(new ymaps.Polygon([world, ...rings], {}, {
+      ...transparent, fillColor: "#1c1b1a", fillOpacity: 0.38, strokeWidth: 0, zIndex: 1
+    }), 0);
+    rings.forEach(r => {
+      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#ffffff", strokeWidth: 9, strokeOpacity: 0.95, zIndex: 2 }));
+      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#b3262e", strokeWidth: 4, zIndex: 3 }));
+    });
   }).catch(() => {});
+  const insideRepublic = c => {
+    if (!borderPolys.length) return true; // граница не загрузилась — проверяем только по рамке
+    try { return borderPolys.some(p => p.contains(c)); } catch { return true; }
+  };
 
   /* ---------- Метки ---------- */
   let marks = [];
   const placemarkById = new Map();
   const group = new ymaps.GeoObjectCollection();
   map.geoObjects.add(group);
-  const activeCats = new Set(Object.keys(CATEGORIES));
 
   function viewHtml(m) {
-    const cat = CATEGORIES[m.category] || CATEGORIES.other;
     const date = new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
     return `<div class="pv">
       <h3>${esc(m.title)}</h3>
-      <p class="meta"><span class="dot" style="background:${cat.color}"></span> ${esc(cat.label)} · ${esc(date)}</p>
       ${m.address ? `<p class="meta">${esc(m.address)}</p>` : ""}
-      ${m.note ? `<p>${esc(m.note)}</p>` : ""}
-      ${ALLOW_DELETE ? `<div class="row"><button class="danger" data-del="${m.id}">Удалить метку</button></div>` : ""}
+      ${m.info ? `<p>${esc(m.info)}</p>` : ""}
+      <p class="meta">Добавлено: ${esc(date)}</p>
+      <div class="row admin-only"><button class="danger" data-del="${m.id}">Удалить метку</button></div>
     </div>`;
   }
-
   function addToMap(m) {
-    const cat = CATEGORIES[m.category] || CATEGORIES.other;
-    const pm = new ymaps.Placemark([m.lat, m.lng],
+    placemarkById.set(m.id, new ymaps.Placemark([m.lat, m.lng],
       { hintContent: esc(m.title), balloonContentBody: viewHtml(m) },
-      { preset: "islands#circleDotIcon", iconColor: cat.color });
-    placemarkById.set(m.id, pm);
+      { preset: "islands#circleDotIcon", iconColor: COLOR }));
   }
 
   function render() {
     group.removeAll();
     const ul = $("list");
     ul.innerHTML = "";
-    const shown = marks.filter(m => activeCats.has(m.category));
-    shown.forEach(m => group.add(placemarkById.get(m.id)));
-
-    if (!shown.length) {
-      ul.innerHTML = `<li class="empty">${marks.length ? "Нет меток в выбранных типах." : "Меток пока нет. Нажмите на любой дом на карте."}</li>`;
-      return;
-    }
-    shown.forEach(m => {
-      const cat = CATEGORIES[m.category] || CATEGORIES.other;
+    marks.forEach(m => group.add(placemarkById.get(m.id)));
+    setStatus(`Меток на карте: ${marks.length}`);
+    if (!marks.length) { ul.innerHTML = '<li class="empty">Меток пока нет.</li>'; return; }
+    marks.forEach(m => {
       const li = document.createElement("li");
-      li.innerHTML = `<button type="button"><span class="li-title"><span class="dot" style="background:${cat.color}"></span>${esc(m.title)}</span>
+      li.innerHTML = `<button type="button"><span class="li-title"><span class="dot" style="background:${COLOR}"></span>${esc(m.title)}</span>
         <span class="li-sub">${esc(m.address || m.lat.toFixed(5) + ", " + m.lng.toFixed(5))}</span></button>`;
       li.firstChild.addEventListener("click", () => {
         map.setCenter([m.lat, m.lng], Math.max(map.getZoom(), 18), { duration: 300 }).then(() => placemarkById.get(m.id).balloon.open());
@@ -303,21 +320,16 @@ function startApp() {
     });
   }
 
-  /* ---------- Фильтры ---------- */
-  const filtersEl = $("filters");
-  Object.entries(CATEGORIES).forEach(([key, c]) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", "true");
-    b.innerHTML = `<span class="dot" style="background:${c.color}"></span>${esc(c.label)}`;
-    b.addEventListener("click", () => {
-      activeCats.has(key) ? activeCats.delete(key) : activeCats.add(key);
-      b.setAttribute("aria-pressed", activeCats.has(key));
-      render();
-    });
-    filtersEl.appendChild(b);
-  });
+  function applyRows(rows) {
+    const ids = new Set(rows.map(r => r.id));
+    if (rows.length === marks.length && rows.every(r => placemarkById.has(r.id))) return; // без изменений
+    for (const id of [...placemarkById.keys()]) if (!ids.has(id)) placemarkById.delete(id);
+    rows.forEach(r => { if (!placemarkById.has(r.id)) addToMap(r); });
+    marks = rows;
+    render();
+  }
 
-  /* ---------- Добавление метки ---------- */
+  /* ---------- Добавление метки (только администратор) ---------- */
   let draft = null;
   const clearDraft = () => { if (draft) { map.geoObjects.remove(draft); draft = null; } };
   map.balloon.events.add("close", clearDraft);
@@ -331,25 +343,23 @@ function startApp() {
   }
 
   map.events.add("click", async e => {
+    if (!isAdmin) return;
     const coords = e.get("coords");
     clearDraft();
-    if (!inBounds(coords)) { toast("Эта точка за пределами Удмуртии"); return; }
+    if (!inBounds(coords) || !insideRepublic(coords)) { toast("Эта точка за пределами Удмуртии"); return; }
     const [lat, lng] = coords;
 
     draft = new ymaps.Placemark(coords, {}, { preset: "islands#grayCircleDotIcon", interactivityModel: "default#transparent" });
     map.geoObjects.add(draft);
 
-    const opts = Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join("");
     const html = `<form class="pf" id="pf">
         <p class="coords">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
         <label for="pf-addr">Адрес</label>
         <input type="text" id="pf-addr" name="address" maxlength="200" placeholder="Определяется…">
-        <label for="pf-title">Название метки</label>
+        <label for="pf-title">Название (например, номер дома)</label>
         <input type="text" id="pf-title" name="title" maxlength="120" required>
-        <label for="pf-cat">Тип</label>
-        <select id="pf-cat" name="category">${opts}</select>
-        <label for="pf-note">Заметка</label>
-        <textarea id="pf-note" name="note" maxlength="2000"></textarea>
+        <label for="pf-info">Информация</label>
+        <textarea id="pf-info" name="info" maxlength="2000"></textarea>
         <div class="row">
           <button class="primary" type="submit">Сохранить</button>
           <button type="button" id="pf-cancel">Отмена</button>
@@ -360,7 +370,6 @@ function startApp() {
     if (!form) return;
     form.title.focus();
     $("pf-cancel").addEventListener("click", () => map.balloon.close());
-
     reverseGeocode(coords).then(addr => {
       const f = $("pf-addr");
       if (f) { f.value = addr; f.placeholder = "Адрес не определён"; }
@@ -373,17 +382,13 @@ function startApp() {
       try {
         const row = await store.add({
           title: form.title.value.trim(),
-          note: form.note.value.trim() || null,
-          category: form.category.value,
+          info: form.info.value.trim() || null,
           address: form.address.value.trim() || null,
           lat, lng
         });
         map.balloon.close();
-        marks.unshift(row);
-        addToMap(row);
-        render();
+        if (!placemarkById.has(row.id)) { addToMap(row); marks = [row, ...marks]; render(); }
         placemarkById.get(row.id).balloon.open();
-        setStatus(hasDb ? `База подключена · меток: ${marks.length}` : $("status").textContent, !hasDb);
         toast("Метка сохранена");
       } catch (err) {
         console.error(err);
@@ -393,17 +398,14 @@ function startApp() {
     });
   });
 
-  // Удаление (если разрешено)
   document.addEventListener("click", async e => {
     const id = e.target?.dataset?.del;
-    if (!id || !ALLOW_DELETE) return;
+    if (!id || !isAdmin) return;
     if (!confirm("Удалить метку?")) return;
     try {
       await store.remove(Number(id));
-      marks = marks.filter(m => String(m.id) !== id);
-      placemarkById.delete(Number(id));
       map.balloon.close();
-      render();
+      applyRows(marks.filter(m => String(m.id) !== id));
       toast("Метка удалена");
     } catch (err) { toast("Не удалось удалить: " + err.message); }
   });
@@ -418,21 +420,23 @@ function startApp() {
       const g = res.geoObjects.get(0);
       if (!g) { toast("Адрес не найден. Уточните город, улицу и номер дома"); return; }
       map.setCenter(g.geometry.getCoordinates(), 18, { duration: 400 });
-    } catch { toast("Поиск недоступен. Проверьте ключ и соединение"); }
+    } catch { toast("Поиск недоступен. Проверьте соединение"); }
   });
 
-  /* ---------- Старт ---------- */
+  /* ---------- Старт и синхронизация между пользователями ---------- */
   (async function init() {
-    try {
-      marks = await store.list();
-      marks.forEach(addToMap);
-      render();
-      if (hasDb) setStatus(`База подключена · меток: ${marks.length}`);
-      else setStatus("Демо-режим: метки хранятся только в этом браузере. Подключите Supabase (см. README).", true);
-    } catch (err) {
-      console.error(err);
-      setStatus("Не удалось загрузить метки из базы", true);
-    }
+    try { applyRows(await store.list()); if (!marks.length) render(); }
+    catch (err) { console.error(err); setStatus("Не удалось загрузить метки из базы", true); return; }
+
+    // Мгновенные обновления (Supabase Realtime)
+    sb.channel("marks-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "marks" }, p => {
+        if (p.eventType === "INSERT") applyRows([p.new, ...marks.filter(m => m.id !== p.new.id)]);
+        else if (p.eventType === "DELETE") applyRows(marks.filter(m => m.id !== p.old.id));
+      }).subscribe();
+
+    // Страховка: раз в 30 секунд сверяем с базой
+    setInterval(() => store.list().then(applyRows).catch(() => {}), 30000);
   })();
 }
 </script>
