@@ -245,7 +245,7 @@ function startApp() {
   const map = new ymaps.Map("map", {
     center: [57.2, 52.75], zoom: 8,
     controls: ["zoomControl", "typeSelector", "scaleLine", "fullscreenControl"]
-  }, { restrictMapArea: [[52.5, 47.5], [61.5, 58.0]], minZoom: 5, suppressMapOpenBlock: true });
+  }, { restrictMapArea: [[55.2, 50.3], [59.2, 55.2]], minZoom: 6, suppressMapOpenBlock: true });
   const showAll = () => map.setBounds(BOUNDS, { checkZoomRange: false, zoomMargin: 30, duration: 300 });
   map.setBounds(BOUNDS, { checkZoomRange: false, zoomMargin: 30 });
 
@@ -253,10 +253,10 @@ function startApp() {
   allBtn.events.add("click", showAll);
   map.controls.add(allBtn, { float: "left" });
 
-  // Граница республики: затемнение вокруг + белая подложка + красная линия
+  // Показываем только Удмуртию: всё вокруг закрыто сплошной заливкой, граница — красная линия
   let borderPolys = [];
   ymaps.borders.load("RU", { lang: "ru", quality: 3 }).then(fc => {
-    const f = fc.features.find(x => /удмурт/i.test(x.properties.name || ""));
+    const f = fc.features.find(x => x.properties.iso3166 === "RU-UD") || fc.features.find(x => /удмурт/i.test(x.properties.name || ""));
     if (!f) return;
     const g = f.geometry;
     const polys = g.type === "MultiPolygon" ? g.coordinates : [g.coordinates];
@@ -268,11 +268,11 @@ function startApp() {
     const world = [[84, -179.9], [84, 179.9], [-84, 179.9], [-84, -179.9]];
     const transparent = { interactivityModel: "default#transparent" };
     map.geoObjects.add(new ymaps.Polygon([world, ...rings], {}, {
-      ...transparent, fillColor: "#1c1b1a", fillOpacity: 0.38, strokeWidth: 0, zIndex: 1
+      ...transparent, fillColor: "#e9e6e1", fillOpacity: 1, strokeWidth: 0, zIndex: 1
     }), 0);
     rings.forEach(r => {
-      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#ffffff", strokeWidth: 9, strokeOpacity: 0.95, zIndex: 2 }));
-      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#b3262e", strokeWidth: 4, zIndex: 3 }));
+      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#ffffff", strokeWidth: 8, strokeOpacity: 0.9, zIndex: 2 }));
+      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#d0021b", strokeWidth: 4, zIndex: 3 }));
     });
   }).catch(() => {});
   const insideRepublic = c => {
