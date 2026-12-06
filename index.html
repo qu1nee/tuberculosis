@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Карта Удмуртской Республики — метки по домам</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
@@ -97,6 +98,12 @@
 
   /* Карта */
   #map { height: 100%; width: 100%; background: #e8e4dc; }
+  .leaflet-container { font-family: inherit; background: #e9e6e1; }
+  .pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); position: relative; }
+  .pin::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #fff; }
+  .leaflet-popup-content { margin: 12px 14px; color: #1c1b1a; }
+  .leaflet-popup-content .pf, .leaflet-popup-content .pv { min-width: 0; }
+  .map-btn { cursor: pointer; background: #fff; color: #1c1b1a; border: 0; border-radius: 6px; padding: 8px 12px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
   .map-msg { padding: 24px; font-size: 15px; max-width: 420px; }
   .pf, .pv { min-width: 230px; color: #1c1b1a; font-family: inherit; }
   .pf label { display: block; font-size: 12.5px; color: #55514c; margin: 8px 0 3px; }
@@ -163,17 +170,18 @@
   </form>
 </dialog>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ================== НАСТРОЙКИ ================== */
-const YANDEX_API_KEY    = "f03a9957-af18-4382-923d-53ff0f49b5aa";
+// Карта работает без ключей (OpenStreetMap). Нужны только данные Supabase.
 const SUPABASE_URL      = "https://aceeovlivztrcrktwbef.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjZWVvdmxpdnp0cmNya3R3YmVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NDMzNjMsImV4cCI6MjExMTUxOTM2M30.m-jvBYyoSaKOUnGQJAdWZ3MJCppSSKzGl7Ji4liZYHE";
 /* =============================================== */
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
-const COLOR = "#b3262e";
+const RED = "#d0021b";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -231,214 +239,232 @@ $("loginForm").addEventListener("submit", async e => {
   $("pw").value = ""; dlg.close(); toast("Вход выполнен");
 });
 
-/* ---------- Загрузка Яндекс.Карт ---------- */
-const ys = document.createElement("script");
-ys.src = "https://api-maps.yandex.ru/2.1/?apikey=" + encodeURIComponent(YANDEX_API_KEY) + "&lang=ru_RU";
-ys.onload = () => ymaps.ready(startApp);
-ys.onerror = () => setStatus("Не удалось загрузить Яндекс.Карты", true);
-document.head.appendChild(ys);
-
-function startApp() {
-  const BOUNDS = [[55.85, 51.15], [58.60, 54.35]];
-  const inBounds = c => c[0] >= BOUNDS[0][0] && c[0] <= BOUNDS[1][0] && c[1] >= BOUNDS[0][1] && c[1] <= BOUNDS[1][1];
-
-  const map = new ymaps.Map("map", {
-    center: [57.2, 52.75], zoom: 8,
-    controls: ["zoomControl", "typeSelector", "scaleLine", "fullscreenControl"]
-  }, { restrictMapArea: [[55.2, 50.3], [59.2, 55.2]], minZoom: 6, suppressMapOpenBlock: true });
-  const showAll = () => map.setBounds(BOUNDS, { checkZoomRange: false, zoomMargin: 30, duration: 300 });
-  map.setBounds(BOUNDS, { checkZoomRange: false, zoomMargin: 30 });
-
-  const allBtn = new ymaps.control.Button({ data: { content: "Вся республика" }, options: { selectOnClick: false, maxWidth: 160 } });
-  allBtn.events.add("click", showAll);
-  map.controls.add(allBtn, { float: "left" });
-
-  // Показываем только Удмуртию: всё вокруг закрыто сплошной заливкой, граница — красная линия
-  let borderPolys = [];
-  ymaps.borders.load("RU", { lang: "ru", quality: 3 }).then(fc => {
-    const f = fc.features.find(x => x.properties.iso3166 === "RU-UD") || fc.features.find(x => /удмурт/i.test(x.properties.name || ""));
-    if (!f) return;
-    const g = f.geometry;
-    const polys = g.type === "MultiPolygon" ? g.coordinates : [g.coordinates];
-    // координаты бывают [широта, долгота] или [долгота, широта]: широта Удмуртии > 55, долгота < 55
-    const fix = ring => ring.map(p => p[0] < 55 ? [p[1], p[0]] : [p[0], p[1]]);
-    const rings = polys.map(p => fix(p[0]));
-    borderPolys = rings.map(r => new ymaps.geometry.Polygon([r]));
-
-    const world = [[84, -179.9], [84, 179.9], [-84, 179.9], [-84, -179.9]];
-    const transparent = { interactivityModel: "default#transparent" };
-    map.geoObjects.add(new ymaps.Polygon([world, ...rings], {}, {
-      ...transparent, fillColor: "#e9e6e1", fillOpacity: 1, strokeWidth: 0, zIndex: 1
-    }), 0);
-    rings.forEach(r => {
-      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#ffffff", strokeWidth: 8, strokeOpacity: 0.9, zIndex: 2 }));
-      map.geoObjects.add(new ymaps.Polyline(r, {}, { ...transparent, strokeColor: "#d0021b", strokeWidth: 4, zIndex: 3 }));
-    });
-  }).catch(() => {});
-  const insideRepublic = c => {
-    if (!borderPolys.length) return true; // граница не загрузилась — проверяем только по рамке
-    try { return borderPolys.some(p => p.contains(c)); } catch { return true; }
-  };
-
-  /* ---------- Метки ---------- */
-  let marks = [];
-  const placemarkById = new Map();
-  const group = new ymaps.GeoObjectCollection();
-  map.geoObjects.add(group);
-
-  function viewHtml(m) {
-    const date = new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
-    return `<div class="pv">
-      <h3>${esc(m.title)}</h3>
-      ${m.address ? `<p class="meta">${esc(m.address)}</p>` : ""}
-      ${m.info ? `<p>${esc(m.info)}</p>` : ""}
-      <p class="meta">Добавлено: ${esc(date)}</p>
-      <div class="row admin-only"><button class="danger" data-del="${m.id}">Удалить метку</button></div>
-    </div>`;
-  }
-  function addToMap(m) {
-    placemarkById.set(m.id, new ymaps.Placemark([m.lat, m.lng],
-      { hintContent: esc(m.title), balloonContentBody: viewHtml(m) },
-      { preset: "islands#circleDotIcon", iconColor: COLOR }));
-  }
-
-  function render() {
-    group.removeAll();
-    const ul = $("list");
-    ul.innerHTML = "";
-    marks.forEach(m => group.add(placemarkById.get(m.id)));
-    setStatus(`Меток на карте: ${marks.length}`);
-    if (!marks.length) { ul.innerHTML = '<li class="empty">Меток пока нет.</li>'; return; }
-    marks.forEach(m => {
-      const li = document.createElement("li");
-      li.innerHTML = `<button type="button"><span class="li-title"><span class="dot" style="background:${COLOR}"></span>${esc(m.title)}</span>
-        <span class="li-sub">${esc(m.address || m.lat.toFixed(5) + ", " + m.lng.toFixed(5))}</span></button>`;
-      li.firstChild.addEventListener("click", () => {
-        map.setCenter([m.lat, m.lng], Math.max(map.getZoom(), 18), { duration: 300 }).then(() => placemarkById.get(m.id).balloon.open());
-      });
-      ul.appendChild(li);
-    });
-  }
-
-  function applyRows(rows) {
-    const ids = new Set(rows.map(r => r.id));
-    if (rows.length === marks.length && rows.every(r => placemarkById.has(r.id))) return; // без изменений
-    for (const id of [...placemarkById.keys()]) if (!ids.has(id)) placemarkById.delete(id);
-    rows.forEach(r => { if (!placemarkById.has(r.id)) addToMap(r); });
-    marks = rows;
-    render();
-  }
-
-  /* ---------- Добавление метки (только администратор) ---------- */
-  let draft = null;
-  const clearDraft = () => { if (draft) { map.geoObjects.remove(draft); draft = null; } };
-  map.balloon.events.add("close", clearDraft);
-
-  async function reverseGeocode(coords) {
-    try {
-      const res = await ymaps.geocode(coords, { kind: "house", results: 1 });
-      const g = res.geoObjects.get(0);
-      return g ? g.getAddressLine() : "";
-    } catch { return ""; }
-  }
-
-  map.events.add("click", async e => {
-    if (!isAdmin) return;
-    const coords = e.get("coords");
-    clearDraft();
-    if (!inBounds(coords) || !insideRepublic(coords)) { toast("Эта точка за пределами Удмуртии"); return; }
-    const [lat, lng] = coords;
-
-    draft = new ymaps.Placemark(coords, {}, { preset: "islands#grayCircleDotIcon", interactivityModel: "default#transparent" });
-    map.geoObjects.add(draft);
-
-    const html = `<form class="pf" id="pf">
-        <p class="coords">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
-        <label for="pf-addr">Адрес</label>
-        <input type="text" id="pf-addr" name="address" maxlength="200" placeholder="Определяется…">
-        <label for="pf-title">Название (например, номер дома)</label>
-        <input type="text" id="pf-title" name="title" maxlength="120" required>
-        <label for="pf-info">Информация</label>
-        <textarea id="pf-info" name="info" maxlength="2000"></textarea>
-        <div class="row">
-          <button class="primary" type="submit">Сохранить</button>
-          <button type="button" id="pf-cancel">Отмена</button>
-        </div></form>`;
-
-    await map.balloon.open(coords, { contentBody: html }, { closeButton: true, autoPan: true });
-    const form = $("pf");
-    if (!form) return;
-    form.title.focus();
-    $("pf-cancel").addEventListener("click", () => map.balloon.close());
-    reverseGeocode(coords).then(addr => {
-      const f = $("pf-addr");
-      if (f) { f.value = addr; f.placeholder = "Адрес не определён"; }
-    });
-
-    form.addEventListener("submit", async ev => {
-      ev.preventDefault();
-      const btn = form.querySelector("button.primary");
-      btn.disabled = true;
-      try {
-        const row = await store.add({
-          title: form.title.value.trim(),
-          info: form.info.value.trim() || null,
-          address: form.address.value.trim() || null,
-          lat, lng
-        });
-        map.balloon.close();
-        if (!placemarkById.has(row.id)) { addToMap(row); marks = [row, ...marks]; render(); }
-        placemarkById.get(row.id).balloon.open();
-        toast("Метка сохранена");
-      } catch (err) {
-        console.error(err);
-        btn.disabled = false;
-        toast("Не удалось сохранить: " + (err.message || "ошибка сети"));
-      }
-    });
-  });
-
-  document.addEventListener("click", async e => {
-    const id = e.target?.dataset?.del;
-    if (!id || !isAdmin) return;
-    if (!confirm("Удалить метку?")) return;
-    try {
-      await store.remove(Number(id));
-      map.balloon.close();
-      applyRows(marks.filter(m => String(m.id) !== id));
-      toast("Метка удалена");
-    } catch (err) { toast("Не удалось удалить: " + err.message); }
-  });
-
-  /* ---------- Поиск адреса ---------- */
-  $("searchForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const q = $("q").value.trim();
-    if (!q) return;
-    try {
-      const res = await ymaps.geocode(q, { boundedBy: BOUNDS, strictBounds: true, results: 1 });
-      const g = res.geoObjects.get(0);
-      if (!g) { toast("Адрес не найден. Уточните город, улицу и номер дома"); return; }
-      map.setCenter(g.geometry.getCoordinates(), 18, { duration: 400 });
-    } catch { toast("Поиск недоступен. Проверьте соединение"); }
-  });
-
-  /* ---------- Старт и синхронизация между пользователями ---------- */
-  (async function init() {
-    try { applyRows(await store.list()); if (!marks.length) render(); }
-    catch (err) { console.error(err); setStatus("Не удалось загрузить метки из базы", true); return; }
-
-    // Мгновенные обновления (Supabase Realtime)
-    sb.channel("marks-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "marks" }, p => {
-        if (p.eventType === "INSERT") applyRows([p.new, ...marks.filter(m => m.id !== p.new.id)]);
-        else if (p.eventType === "DELETE") applyRows(marks.filter(m => m.id !== p.old.id));
-      }).subscribe();
-
-    // Страховка: раз в 30 секунд сверяем с базой
-    setInterval(() => store.list().then(applyRows).catch(() => {}), 30000);
-  })();
+/* ---------- Граница республики (OpenStreetMap, relation 221188) ---------- */
+async function loadBorder() {
+  try { const c = JSON.parse(localStorage.getItem("ud_border_v1") || "null"); if (c && c.length) return c; } catch {}
+  const q = "https://nominatim.openstreetmap.org/";
+  const pick = list => (list || []).find(x => x.geojson && /Polygon/.test(x.geojson.type) && /удмурт/i.test(x.display_name || x.name || ""));
+  let item;
+  try {
+    item = pick(await (await fetch(q + "lookup?format=jsonv2&accept-language=ru&polygon_geojson=1&polygon_threshold=0.001&osm_ids=R221188")).json());
+    if (!item) item = pick(await (await fetch(q + "search?format=jsonv2&accept-language=ru&polygon_geojson=1&polygon_threshold=0.001&limit=5&q=" + encodeURIComponent("Удмуртская Республика"))).json());
+  } catch { return null; }
+  if (!item) return null;
+  const g = item.geojson;
+  const rings = (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).map(p => p[0]); // [lng, lat]
+  try { localStorage.setItem("ud_border_v1", JSON.stringify(rings)); } catch {}
+  return rings;
 }
+function pointInRing(lat, lng, ring) { // ring: [[lng, lat], ...]
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/* ---------- Карта ---------- */
+const BOUNDS = L.latLngBounds([55.85, 51.15], [58.60, 54.35]);
+
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; участники <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>" });
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Снимки: Esri, Maxar, Earthstar Geographics" });
+
+const map = L.map("map", {
+  layers: [osm], minZoom: 6, maxZoom: 19, zoomSnap: 0.5,
+  maxBounds: BOUNDS.pad(0.3), maxBoundsViscosity: 0.9
+});
+const showAll = () => map.fitBounds(BOUNDS, { padding: [20, 20] });
+showAll();
+
+L.control.layers({ "Схема": osm, "Спутник": sat }, null, { position: "topright" }).addTo(map);
+L.control.scale({ metric: true, imperial: false }).addTo(map);
+
+const AllCtl = L.Control.extend({
+  options: { position: "topleft" },
+  onAdd() {
+    const b = L.DomUtil.create("button", "map-btn");
+    b.type = "button"; b.textContent = "Вся республика";
+    L.DomEvent.disableClickPropagation(b);
+    L.DomEvent.on(b, "click", showAll);
+    return b;
+  }
+});
+map.addControl(new AllCtl());
+
+// Граница: серая заливка вокруг республики + красная линия
+let borderRings = [];
+loadBorder().then(rings => {
+  if (!rings) { toast("Не удалось загрузить границу республики"); return; }
+  borderRings = rings;
+  const holes = rings.map(r => r.map(([lng, lat]) => [lat, lng]));
+  const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+  L.polygon([world, ...holes], { stroke: false, fillColor: "#e9e6e1", fillOpacity: 1, interactive: false }).addTo(map);
+  holes.forEach(r => {
+    L.polyline(r, { color: "#ffffff", weight: 8, opacity: 0.9, interactive: false, lineJoin: "round" }).addTo(map);
+    L.polyline(r, { color: RED, weight: 4, interactive: false, lineJoin: "round" }).addTo(map);
+  });
+});
+const insideRepublic = ll => !borderRings.length || borderRings.some(r => pointInRing(ll.lat, ll.lng, r));
+
+/* ---------- Метки ---------- */
+function pinIcon(color) {
+  return L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [4, 22], popupAnchor: [7, -20],
+    html: `<div class="pin" style="background:${color}"></div>` });
+}
+let marks = [];
+const markerById = new Map();
+const layer = L.layerGroup().addTo(map);
+
+function viewHtml(m) {
+  const date = new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+  return `<div class="pv">
+    <h3>${esc(m.title)}</h3>
+    ${m.address ? `<p class="meta">${esc(m.address)}</p>` : ""}
+    ${m.info ? `<p>${esc(m.info)}</p>` : ""}
+    <p class="meta">Добавлено: ${esc(date)}</p>
+    <div class="row admin-only"><button class="danger" data-del="${m.id}">Удалить метку</button></div>
+  </div>`;
+}
+function addMarker(m) {
+  const mk = L.marker([m.lat, m.lng], { icon: pinIcon(RED), title: m.title })
+    .bindPopup(viewHtml(m), { minWidth: 240, maxWidth: 300 });
+  markerById.set(m.id, mk);
+  layer.addLayer(mk);
+}
+function renderList() {
+  const ul = $("list");
+  ul.innerHTML = "";
+  setStatus(`Меток на карте: ${marks.length}`);
+  if (!marks.length) { ul.innerHTML = '<li class="empty">Меток пока нет.</li>'; return; }
+  marks.forEach(m => {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button"><span class="li-title"><span class="dot" style="background:${RED}"></span>${esc(m.title)}</span>
+      <span class="li-sub">${esc(m.address || m.lat.toFixed(5) + ", " + m.lng.toFixed(5))}</span></button>`;
+    li.firstChild.addEventListener("click", () => {
+      map.setView([m.lat, m.lng], Math.max(map.getZoom(), 18));
+      markerById.get(m.id).openPopup();
+    });
+    ul.appendChild(li);
+  });
+}
+function applyRows(rows) {
+  if (rows.length === marks.length && rows.every(r => markerById.has(r.id))) return;
+  const ids = new Set(rows.map(r => r.id));
+  for (const [id, mk] of [...markerById]) if (!ids.has(id)) { layer.removeLayer(mk); markerById.delete(id); }
+  rows.forEach(r => { if (!markerById.has(r.id)) addMarker(r); });
+  marks = rows;
+  renderList();
+}
+
+/* ---------- Добавление метки (только администратор) ---------- */
+let draft = null, formPopup = null;
+const clearDraft = () => { if (draft) { map.removeLayer(draft); draft = null; } };
+map.on("popupclose", e => { if (e.popup === formPopup) { clearDraft(); formPopup = null; } });
+
+async function reverseGeocode(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ru&zoom=18&lat=${lat}&lon=${lng}`);
+    if (!r.ok) return "";
+    const d = await r.json(), a = d.address || {};
+    const street = [a.road, a.house_number].filter(Boolean).join(", ");
+    const place = a.city || a.town || a.village || a.hamlet || "";
+    return [place, street].filter(Boolean).join(", ") || d.display_name || "";
+  } catch { return ""; }
+}
+
+map.on("click", e => {
+  if (!isAdmin) return;
+  clearDraft();
+  if (!BOUNDS.contains(e.latlng) || !insideRepublic(e.latlng)) { toast("Эта точка за пределами Удмуртии"); return; }
+  const { lat, lng } = e.latlng;
+  draft = L.marker(e.latlng, { icon: pinIcon("#6b6762"), interactive: false, opacity: 0.8 }).addTo(map);
+
+  formPopup = L.popup({ minWidth: 250, maxWidth: 300, closeOnClick: false, autoPanPadding: [30, 30] })
+    .setLatLng(e.latlng)
+    .setContent(`<form class="pf" id="pf">
+      <p class="coords">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
+      <label for="pf-addr">Адрес</label>
+      <input type="text" id="pf-addr" name="address" maxlength="200" placeholder="Определяется…">
+      <label for="pf-title">Название (например, номер дома)</label>
+      <input type="text" id="pf-title" name="title" maxlength="120" required>
+      <label for="pf-info">Информация</label>
+      <textarea id="pf-info" name="info" maxlength="2000"></textarea>
+      <div class="row">
+        <button class="primary" type="submit">Сохранить</button>
+        <button type="button" id="pf-cancel">Отмена</button>
+      </div></form>`)
+    .openOn(map);
+
+  const form = $("pf");
+  if (!form) return;
+  form.title.focus();
+  $("pf-cancel").addEventListener("click", () => map.closePopup());
+  reverseGeocode(lat, lng).then(addr => {
+    const f = $("pf-addr");
+    if (f) { f.value = addr; f.placeholder = "Адрес не определён"; }
+  });
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const btn = form.querySelector("button.primary");
+    btn.disabled = true;
+    try {
+      const row = await store.add({
+        title: form.title.value.trim(),
+        info: form.info.value.trim() || null,
+        address: form.address.value.trim() || null,
+        lat, lng
+      });
+      map.closePopup();
+      if (!markerById.has(row.id)) { addMarker(row); marks = [row, ...marks]; renderList(); }
+      markerById.get(row.id).openPopup();
+      toast("Метка сохранена");
+    } catch (err) {
+      console.error(err);
+      btn.disabled = false;
+      toast("Не удалось сохранить: " + (err.message || "ошибка сети"));
+    }
+  });
+});
+
+document.addEventListener("click", async e => {
+  const id = e.target?.dataset?.del;
+  if (!id || !isAdmin) return;
+  if (!confirm("Удалить метку?")) return;
+  try {
+    await store.remove(Number(id));
+    map.closePopup();
+    applyRows(marks.filter(m => String(m.id) !== id));
+    toast("Метка удалена");
+  } catch (err) { toast("Не удалось удалить: " + err.message); }
+});
+
+/* ---------- Поиск адреса ---------- */
+$("searchForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  try {
+    const vb = "51.15,58.60,54.35,55.85";
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ru&limit=1&bounded=1&viewbox=${vb}&q=${encodeURIComponent(q)}`);
+    const d = await r.json();
+    if (!d.length) { toast("Адрес не найден. Уточните город, улицу и номер дома"); return; }
+    map.setView([+d[0].lat, +d[0].lon], 18);
+  } catch { toast("Поиск недоступен. Проверьте соединение"); }
+});
+
+/* ---------- Старт и синхронизация между пользователями ---------- */
+(async function init() {
+  try { applyRows(await store.list()); if (!marks.length) renderList(); }
+  catch (err) { console.error(err); setStatus("Не удалось загрузить метки из базы", true); return; }
+
+  sb.channel("marks-live")
+    .on("postgres_changes", { event: "*", schema: "public", table: "marks" }, p => {
+      if (p.eventType === "INSERT") applyRows([p.new, ...marks.filter(m => m.id !== p.new.id)]);
+      else if (p.eventType === "DELETE") applyRows(marks.filter(m => m.id !== p.old.id));
+    }).subscribe();
+  setInterval(() => store.list().then(applyRows).catch(() => {}), 30000);
+})();
 </script>
 </body>
 </html>
