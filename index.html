@@ -10,24 +10,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
 <style>
   :root {
-    --paper: #f7f5f2;
-    --ink: #1c1b1a;
-    --muted: #6b6762;
-    --line: #dcd7d0;
-    --red: #b3262e;
-    --red-dark: #8f1d24;
-    --panel-w: 340px;
-    color-scheme: light;
+    --paper: #f7f5f2; --ink: #1c1b1a; --muted: #6b6762; --line: #dcd7d0;
+    --red: #b3262e; --red-dark: #8f1d24; --panel-w: 340px; color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #1d1c1b;
-      --ink: #f1eeea;
-      --muted: #a29d96;
-      --line: #3a3835;
-      --red: #e0525a;
-      --red-dark: #c63e47;
-      color-scheme: dark;
+      --paper: #1d1c1b; --ink: #f1eeea; --muted: #a29d96; --line: #3a3835;
+      --red: #e0525a; --red-dark: #c63e47; color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
@@ -38,26 +27,12 @@
     display: grid; grid-template-columns: var(--panel-w) 1fr 230px; overflow: hidden;
   }
   :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
-
-  /* Боковая панель */
-  aside {
-    display: flex; flex-direction: column; min-height: 0;
-    border-right: 1px solid var(--line); background: var(--paper);
-    z-index: 1000;
-  }
-  header {
-    padding: 18px 18px 14px;
-    border-top: 6px solid var(--ink);
-    border-bottom: 1px solid var(--line);
-    position: relative;
-  }
-  header::before { /* красная полоса — цвета флага Удмуртии: чёрный, белый, красный */
-    content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 3px; background: var(--red);
-  }
+  aside { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--paper); z-index: 1000; }
+  header { padding: 18px 18px 14px; border-top: 6px solid var(--ink); border-bottom: 1px solid var(--line); position: relative; }
+  header::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 3px; background: var(--red); }
   h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; font-weight: 700; }
   .status { margin: 0; font-size: 13px; color: var(--muted); }
   .status.demo { color: var(--red); }
-
   form.search { display: flex; gap: 6px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
   input[type=search], input[type=text], input[type=date], textarea, select {
     width: 100%; font: inherit; font-size: 14px; color: var(--ink);
@@ -66,14 +41,12 @@
   textarea { resize: vertical; min-height: 64px; }
   button {
     font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
-    border-radius: 6px; border: 1px solid var(--ink); background: transparent; color: var(--ink);
-    padding: 8px 12px;
+    border-radius: 6px; border: 1px solid var(--ink); background: transparent; color: var(--ink); padding: 8px 12px;
   }
   button.primary { background: var(--red); border-color: var(--red); color: #fff; }
   button.primary:hover { background: var(--red-dark); border-color: var(--red-dark); }
   button:disabled { opacity: .6; cursor: wait; }
   button.danger { border-color: var(--line); color: var(--muted); }
-
   .auth { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
   .auth .who { color: var(--muted); overflow-wrap: anywhere; }
   .auth button { padding: 5px 10px; font-size: 13px; }
@@ -85,25 +58,19 @@
   dialog .err { color: var(--red); font-size: 13px; min-height: 18px; margin: 8px 0 0; }
   dialog .row { display: flex; gap: 8px; margin-top: 10px; }
   .hint { margin: 0; padding: 10px 18px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
-
   ul#list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
   ul#list li { border-bottom: 1px solid var(--line); }
-  ul#list button {
-    width: 100%; text-align: left; border: 0; border-radius: 0; padding: 12px 18px; display: block;
-  }
+  ul#list button { width: 100%; text-align: left; border: 0; border-radius: 0; padding: 12px 18px; display: block; }
   ul#list button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
   .li-title { font-weight: 500; display: flex; align-items: center; gap: 8px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.3); flex: none; display: inline-block; }
   .li-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
   .empty { padding: 18px; font-size: 14px; color: var(--muted); }
-
-  /* Карта */
   #map { height: 100%; width: 100%; background: #e8e4dc; }
   .leaflet-container { font-family: inherit; background: #e9e6e1; }
   .pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); position: relative; }
   .pin::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #fff; }
   .leaflet-popup-content { margin: 12px 14px; color: #1c1b1a; }
-  .leaflet-popup-content .pf, .leaflet-popup-content .pv { min-width: 0; }
   .credit { margin: 0; padding: 8px 18px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); }
   .legend { border-left: 1px solid var(--line); background: var(--paper); overflow-y: auto; padding: 16px 14px; z-index: 1000; }
   .legend h2 { margin: 0 0 10px; font-size: 16px; }
@@ -162,7 +129,6 @@
     font-size: 14px; z-index: 3000; max-width: 90vw;
   }
   .toast[hidden] { display: none; }
-
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; grid-template-rows: 1fr auto 36vh; }
     #map { grid-row: 1; }
@@ -195,13 +161,9 @@
   </form>
 
   <div class="addrow"><button type="button" class="primary" id="addBtn">+ Добавить отметку</button></div>
-
   <div class="addrow admin-only"><button type="button" id="importBtn">Импорт списка из файла</button></div>
-
   <p class="hint" id="hint">Данные о случаях доступны только сотрудникам. Нажмите «Вход для сотрудников».</p>
-
   <ul id="list"></ul>
-
 </aside>
 
 <div id="map" role="application" aria-label="Карта Удмуртской Республики"></div>
@@ -249,7 +211,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ================== НАСТРОЙКИ ================== */
-// Карта работает без ключей (OpenStreetMap). Нужны только данные Supabase.
 const SUPABASE_URL      = "https://aceeovlivztrcrktwbef.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjZWVvdmxpdnp0cmNya3R3YmVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NDMzNjMsImV4cCI6MjExMTUxOTM2M30.m-jvBYyoSaKOUnGQJAdWZ3MJCppSSKzGl7Ji4liZYHE";
 /* =============================================== */
@@ -257,19 +218,21 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = id => document.getElementById(id);
 const RED = "#d0021b";
-// Цвет и форма метки обозначают год списка. Названия можно менять в легенде значком ✎.
+
+// Цвет и форма метки обозначают год списка.
 const YEAR_STYLES = {
   2021: { color: "#2a6fd1", shape: "circle" },
   2022: { color: "#2f7d4f", shape: "square" },
   2023: { color: "#e67e00", shape: "triangle" },
   2024: { color: "#d0021b", shape: "diamond" },
-  2025: { color: "#7b3fb3", shape: "pin" }
+  2025: { color: "#7b3fb3", shape: "pin" },
+  2026: { color: "#0ea5e9", shape: "hexagon" }
 };
-// Подписи в легенде: одна строка на год — и цвет, и форма меток этого года.
+
 const yearLabel = y => `Данные ${y} года`;
-const DEFAULT_LEGEND = Object.entries(YEAR_STYLES).map(([y, s]) => ({ color: s.color, shape: s.shape, label: yearLabel(y) }));
-DEFAULT_LEGEND.push({ color: "#f2c200", shape: "circle", label: "Свободный цвет" });
+const DEFAULT_LEGEND = Object.entries(YEAR_STYLES).map(([y, s]) => ({ year: parseInt(y), color: s.color, shape: s.shape, label: yearLabel(y) }));
 const safeColor = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : RED;
+const safeShape = s => ["circle","square","triangle","diamond","pin","hexagon"].includes(s) ? s : "circle";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -277,7 +240,6 @@ const store = {
   async list() {
     const { data, error } = await sb.from("marks").select("*").order("created_at", { ascending: false }).limit(5000);
     if (error) {
-      // Подсказка, если база ещё не готова или нет прав
       const msg = String(error.message || "");
       if (/relation .* does not exist|schema cache|Could not find the table/i.test(msg))
         throw new Error("в базе нет таблицы marks — выполните schema.sql в Supabase (SQL Editor)");
@@ -296,7 +258,7 @@ const store = {
         throw new Error("в таблице marks нет поля «" + (miss || "новое") + "» — выполните обновлённый schema.sql в Supabase и обновите страницу");
       }
       if (/permission denied/i.test(msg) || code === "42501")
-        throw new Error("permission denied for table marks — нужно войти как сотрудник и выполнить новый schema.sql (в нём выданы права роли anon)");
+        throw new Error("permission denied for table marks — нужно войти как сотрудник и выполнить новый schema.sql");
       if (/relation .* does not exist|Schema cache/i.test(msg))
         throw new Error("в базе нет таблицы marks — выполните schema.sql в Supabase (SQL Editor)");
       throw error;
@@ -305,19 +267,22 @@ const store = {
   },
   async listLegend() {
     try {
-      const { data, error } = await sb.from("legend").select("*");
+      const { data, error } = await sb.from("legend").select("*").order("year", { ascending: true });
       if (error || !data || !data.length) return DEFAULT_LEGEND;
-      // Подписи годов берём из базы, порядок и цвета — из YEAR_STYLES
-      return DEFAULT_LEGEND.map(d => {
-        const row = data.find(x => String(x.color).toLowerCase() === d.color);
-        return row ? { ...d, label: row.label } : d;
-      }).concat(data
-        .filter(x => !DEFAULT_LEGEND.some(d => d.color === String(x.color).toLowerCase()))
-        .map(x => ({ color: String(x.color), shape: "circle", label: x.label })));
-    } catch { return DEFAULT_LEGEND; }   // таблицы legend может не быть — работаем по умолчанию
+      
+      const dbLegend = new Map(data.map(row => [row.year, row]));
+      
+      return Object.entries(YEAR_STYLES).map(([y, s]) => {
+        const year = parseInt(y);
+        const row = dbLegend.get(year);
+        return row ? { year, color: row.color, shape: row.shape, label: row.label } : { year, color: s.color, shape: s.shape, label: yearLabel(year) };
+      }).concat(
+        data.filter(row => !YEAR_STYLES[row.year]).map(row => ({ year: row.year, color: row.color, shape: row.shape || "circle", label: row.label }))
+      );
+    } catch { return DEFAULT_LEGEND; }
   },
-  async setLabel(color, label) {
-    const { error } = await sb.from("legend").upsert({ color, label });
+  async setLabel(year, label) {
+    const { error } = await sb.from("legend").upsert({ year, label });
     if (error) {
       if (/permission denied|does not exist|relation|incomplete/i.test(String(error.message || "")))
         throw new Error("нет таблицы legend или прав на запись — выполните обновлённый schema.sql");
@@ -384,8 +349,8 @@ $("loginForm").addEventListener("submit", async e => {
   $("pw").value = ""; dlg.close(); toast("Вход выполнен");
 });
 
-/* ---------- Граница республики (OpenStreetMap, relation 221188) ---------- */
-function extractRings(g) { // любой GeoJSON -> массив внешних контуров [[lng, lat], ...]
+/* ---------- Граница республики ---------- */
+function extractRings(g) {
   if (!g) return [];
   if (g.type === "Feature") return extractRings(g.geometry);
   if (g.type === "FeatureCollection") return g.features.flatMap(extractRings);
@@ -411,7 +376,7 @@ async function loadBorder() {
   }
   return null;
 }
-function pointInRing(lat, lng, ring) { // ring: [[lng, lat], ...]
+function pointInRing(lat, lng, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i], [xj, yj] = ring[j];
@@ -422,7 +387,6 @@ function pointInRing(lat, lng, ring) { // ring: [[lng, lat], ...]
 
 /* ---------- Карта ---------- */
 const BOUNDS = L.latLngBounds([55.85, 51.15], [58.60, 54.35]);
-
 const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, bounds: BOUNDS.pad(0.05), attribution: "&copy; участники <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>" });
 const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, bounds: BOUNDS.pad(0.05), attribution: "Снимки: Esri, Maxar, Earthstar Geographics" });
 
@@ -448,7 +412,6 @@ const AllCtl = L.Control.extend({
 });
 map.addControl(new AllCtl());
 
-// Граница: серая заливка вокруг республики + красная линия
 let borderRings = [];
 function drawBorder(rings) {
   borderRings = rings;
@@ -470,15 +433,6 @@ function drawBorder(rings) {
 const insideRepublic = ll => !borderRings.length || borderRings.some(r => pointInRing(ll.lat, ll.lng, r));
 
 /* ---------- Метки ---------- */
-// Формы меток берутся из YEAR_STYLES: форма вместе с цветом обозначает год списка.
-const SHAPES = [...new Set(Object.values(YEAR_STYLES).map(s => s.shape))].map(id => ({ id, label: yearLabelByShape(id) }));
-function yearLabelByShape(id) {
-  const e = Object.entries(YEAR_STYLES).find(([, s]) => s.shape === id);
-  return e ? yearLabel(e[0]) : "Форма";
-}
-const safeShape = s => SHAPES.some(x => x.id === s) ? s : "circle";
-const shapeLabel = id => (SHAPES.find(x => x.id === id) || SHAPES[0]).label;
-
 function shapeSvg(shape, color, w = 28) {
   const st = `fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"`;
   const body = {
@@ -486,7 +440,8 @@ function shapeSvg(shape, color, w = 28) {
     circle: `<circle cx="14" cy="14" r="10" ${st}/>`,
     square: `<rect x="4.5" y="4.5" width="19" height="19" rx="2" ${st}/>`,
     triangle: `<path d="M14 3.5 25 24H3z" ${st}/>`,
-    diamond: `<path d="M14 2.5 25.5 14 14 25.5 2.5 14z" ${st}/>`
+    diamond: `<path d="M14 2.5 25.5 14 14 25.5 2.5 14z" ${st}/>`,
+    hexagon: `<path d="M14 2.5 24.5 8.5 24.5 19.5 14 25.5 3.5 19.5 3.5 8.5z" ${st}/>`
   }[safeShape(shape)];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${Math.round(w * 32 / 28)}" viewBox="0 0 28 32" aria-hidden="true">${body}</svg>`;
 }
@@ -502,10 +457,10 @@ function markIcon(color, shape) {
 
 let marks = [];
 let legend = DEFAULT_LEGEND;
-const hidden = new Set();        // скрытые подписи легенды (год = цвет + форма)
+const hidden = new Set();
 const markerById = new Map();
 const layer = L.layerGroup().addTo(map);
-// Ключ строки легенды: цвет + форма. Метка относится к строке, если совпадает хотя бы цвет (или форма).
+
 const legKey = l => safeColor(l.color).toLowerCase() + "|" + safeShape(l.shape);
 const legOf = m => {
   const c = safeColor(m.color).toLowerCase(), s = safeShape(m.shape);
@@ -522,16 +477,10 @@ function viewHtml(m) {
   const c = safeColor(m.color), sh = safeShape(m.shape);
   const added = new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
   const rows = [
-    ["Место работы", m.workplace],
-    ["Дата рождения", fmtDate(m.birth_date)],
-    ["Дата ЦВКК", fmtDate(m.cvkk_date)],
-    ["Место и обстоятельства выявления", m.detection],
-    ["Клиническая форма туберкулёза", m.clinical_form],
-    ["Фаза туберкулёзного процесса", m.phase],
-    ["ГДУ", m.gdu],
-    ["БК", m.bk],
-    ["Примечание", m.info],
-    ["Точность адреса на карте", m.geo_quality]
+    ["Место работы", m.workplace], ["Дата рождения", fmtDate(m.birth_date)], ["Дата ЦВКК", fmtDate(m.cvkk_date)],
+    ["Место и обстоятельства выявления", m.detection], ["Клиническая форма туберкулёза", m.clinical_form],
+    ["Фаза туберкулёзного процесса", m.phase], ["ГДУ", m.gdu], ["БК", m.bk],
+    ["Примечание", m.info], ["Точность адреса на карте", m.geo_quality]
   ].filter(r => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   return `<div class="pv">
     <h3>${esc(m.address || m.title || "Адрес не указан")}</h3>
@@ -573,7 +522,6 @@ function renderList() {
 function renderLegend() {
   const ul = $("legendList");
   ul.innerHTML = "";
-  // Одна строка на год: цвет + форма меток этого года.
   const counts = {};
   marks.forEach(m => {
     const l = legOf(m);
@@ -588,9 +536,14 @@ function renderLegend() {
       <button type="button" class="lg-edit admin-only" aria-label="Переименовать подпись года">✎</button>`;
     li.children[0].addEventListener("click", () => { hidden.has(k) ? hidden.delete(k) : hidden.add(k); refresh(); });
     li.children[1].addEventListener("click", async () => {
-      const v = prompt("Название для этой метки (цвет и форма):", l.label);
+      const v = prompt("Название для этой строки легенды:", l.label);
       if (v === null || !v.trim()) return;
-      try { await store.setLabel(c, v.trim().slice(0, 60)); l.label = v.trim().slice(0, 60); refresh(); toast("Легенда обновлена"); }
+      try { 
+        await store.setLabel(l.year, v.trim().slice(0, 60)); 
+        l.label = v.trim().slice(0, 60); 
+        refresh(); 
+        toast("Легенда обновлена"); 
+      }
       catch (err) { toast("Не удалось сохранить: " + (err.message || "нет прав или нет таблицы legend")); }
     });
     ul.appendChild(li);
@@ -618,7 +571,7 @@ function applyRows(rows) {
   refresh();
 }
 
-/* ---------- Добавление метки (только вошедший сотрудник) ---------- */
+/* ---------- Добавление метки ---------- */
 let draft = null, formPopup = null;
 const clearDraft = () => { if (draft) { map.removeLayer(draft); draft = null; } };
 map.on("popupclose", e => { if (e.popup === formPopup) { clearDraft(); formPopup = null; setAddMode(false); } });
@@ -634,7 +587,6 @@ async function reverseGeocode(lat, lng) {
   } catch { return ""; }
 }
 
-// Подсказки для полей (можно вводить и свой текст)
 const HINTS = {
   detection: ["ПТД профосмотр", "Обращение с жалобами", "Контакт с больным"],
   clinical_form: ["Инфильтративный туберкулез легких", "Туберкулез внутригрудных лимфатических узлов", "Очаговый туберкулез легких", "Диссеминированный туберкулез легких"],
@@ -648,8 +600,11 @@ map.on("click", e => {
   clearDraft();
   if (!BOUNDS.contains(e.latlng) || !insideRepublic(e.latlng)) { toast("Эта точка за пределами Удмуртии"); return; }
   const { lat, lng } = e.latlng;
-  // По умолчанию метка текущего года (цвет + форма из YEAR_STYLES)
-  const curYear = YEAR_STYLES[String(new Date().getFullYear())] || YEAR_STYLES[2021];
+  
+  const currentYearStr = String(new Date().getFullYear());
+  const currentYearNum = Object.keys(YEAR_STYLES).includes(currentYearStr) ? currentYearStr : Object.keys(YEAR_STYLES)[0];
+  const curYear = YEAR_STYLES[currentYearNum];
+  
   draft = L.marker(e.latlng, { icon: markIcon(curYear.color, curYear.shape), interactive: false, opacity: 0.85 }).addTo(map);
 
   formPopup = L.popup({ minWidth: 270, maxWidth: 320, maxHeight: 420, closeOnClick: false, autoPanPadding: [30, 30] })
@@ -678,7 +633,7 @@ map.on("click", e => {
       <textarea id="pf-info" name="info" maxlength="2000"></textarea>
       <fieldset class="yearsel"><legend>Год списка — задаёт цвет и форму метки</legend>
         ${Object.entries(YEAR_STYLES).map(([y, s]) => `<label title="${esc(yearLabel(y))}">
-          <input type="radio" name="ystyle" value="${y}" data-color="${s.color}" data-shape="${s.shape}" ${y === String(new Date().getFullYear()) || Object.keys(YEAR_STYLES)[0] === y ? "checked" : ""} aria-label="${esc(yearLabel(y))}">
+          <input type="radio" name="ystyle" value="${y}" data-color="${s.color}" data-shape="${s.shape}" ${y === currentYearNum ? "checked" : ""} aria-label="${esc(yearLabel(y))}">
           <span>${shapeSvg(s.shape, s.color, 24)}</span><em>${y}</em></label>`).join("")}
         <p class="cname" id="pf-cname">${esc((legOf({ color: curYear.color, shape: curYear.shape }) || {}).label || "")}</p>
       </fieldset>
@@ -713,19 +668,10 @@ map.on("click", e => {
     const v = n => form.elements[n].value.trim() || null;
     try {
       const row = await store.add({
-        address: v("address"),
-        workplace: v("workplace"),
-        birth_date: v("birth_date"),
-        cvkk_date: v("cvkk_date"),
-        detection: v("detection"),
-        clinical_form: v("clinical_form"),
-        phase: v("phase"),
-        gdu: v("gdu"),
-        bk: v("bk"),
-        info: v("info"),
-        color: form.elements.color.value,
-        shape: form.elements.shape.value,
-        lat, lng
+        year: parseInt(form.elements.ystyle.value),
+        address: v("address"), workplace: v("workplace"), birth_date: v("birth_date"), cvkk_date: v("cvkk_date"),
+        detection: v("detection"), clinical_form: v("clinical_form"), phase: v("phase"), gdu: v("gdu"), bk: v("bk"), info: v("info"),
+        color: form.elements.color.value, shape: form.elements.shape.value, lat, lng
       });
       map.closePopup();
       setAddMode(false);
@@ -776,7 +722,7 @@ let lastNominatim = 0;
 
 async function nominatim(q) {
   if (q in geoCache) return geoCache[q];
-  const wait = 1100 - (Date.now() - lastNominatim);   // не чаще 1 запроса в секунду
+  const wait = 1100 - (Date.now() - lastNominatim);
   if (wait > 0) await sleep(wait);
   lastNominatim = Date.now();
   const vb = "51.15,58.60,54.35,55.85";
@@ -826,8 +772,8 @@ $("impFile").addEventListener("change", async e => {
     if (!Array.isArray(data) || !data.length || !data[0].geo) throw new Error("не тот формат");
     impList = data;
     const years = {};
-    data.forEach(r => { const y = String(r.cvkk_date || "").slice(0, 4); years[y] = (years[y] || 0) + 1; });
-    const common = Object.keys(years).sort((a, b) => years[b] - years[a])[0];
+    data.forEach(r => { const y = String(r.cvkk_date || "").slice(0, 4); if (YEAR_STYLES[y]) years[y] = (years[y] || 0) + 1; });
+    const common = Object.keys(years).sort((a, b) => years[b] - years[a])[0] || Object.keys(YEAR_STYLES)[0];
     $("impYear").innerHTML = Object.keys(YEAR_STYLES).map(y => `<option value="${y}"${y === common ? " selected" : ""}>${y}</option>`).join("");
     const exist = new Set(marks.map(keyOf));
     const fresh = data.filter(r => !exist.has(keyOf(r))).length;
@@ -848,7 +794,6 @@ async function runImport() {
   if (impRunning) return;
   impRunning = true; impStop = false; impFailed = [];
   const ys = YEAR_STYLES[$("impYear").value] || YEAR_STYLES[2021];
-  // Проверяем доступ к базе до импорта: иначе все строки упадут с permission denied
   try { marks = await store.list(); }
   catch (err) {
     stopImportUi();
@@ -869,7 +814,9 @@ async function runImport() {
       if (!pos) { impFailed.push(r); }
       else {
         const { geo, ...fields } = r;
-        fields.color = ys.color; fields.shape = ys.shape;   // цвет и форма — по выбранному году списка
+        fields.year = parseInt($("impYear").value);
+        fields.color = ys.color; 
+        fields.shape = ys.shape;
         const clean = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === "" ? null : v]));
         const row = await store.add({ ...clean, lat: pos.lat, lng: pos.lng, geo_quality: pos.quality });
         if (!markerById.has(row.id)) { addMarker(row); marks = [row, ...marks]; }
@@ -882,7 +829,7 @@ async function runImport() {
       if (errStreak >= 3) {
         stopMsg = "Остановлено из-за ошибок: " + (err.message || "нет связи");
         if (/permission denied|does not exist|нет прав|schema/i.test(stopMsg))
-          stopMsg += ". Откройте Supabase → SQL Editor и выполните файл schema.sql из репозитория целиком (он пересоздаёт таблицу marks со всеми полями и выдаёт права), затем обновите страницу и войдите снова.";
+          stopMsg += ". Откройте Supabase → SQL Editor и выполните файл schema.sql из репозитория целиком, затем обновите страницу и войдите снова.";
         else stopMsg += ". Проверьте вход и выполненный schema.sql.";
         break;
       }
@@ -898,7 +845,7 @@ async function runImport() {
   $("impDl").hidden = impFailed.length === 0;
 }
 
-/* ---------- Старт и синхронизация между сотрудниками ---------- */
+/* ---------- Старт и синхронизация ---------- */
 async function loadAll() {
   try {
     legend = await store.listLegend();
