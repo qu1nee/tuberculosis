@@ -93,6 +93,7 @@
   }
   ul#list button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
   .li-title { font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.3); flex: none; display: inline-block; }
   .li-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
   .empty { padding: 18px; font-size: 14px; color: var(--muted); }
 
@@ -116,14 +117,16 @@
   .lg-count { font-size: 12.5px; color: var(--muted); }
   .lg-edit { border: 0; padding: 6px; color: var(--muted); }
   .legend-hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
-  .swatches { border: 0; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .swatches legend { font-size: 12.5px; color: #55514c; padding: 0; margin-bottom: 4px; width: 100%; }
-  .swatches label { position: relative; margin: 0; cursor: pointer; }
-  .swatches input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .swatches span { display: block; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
-  .swatches input:checked + span { box-shadow: 0 0 0 3px #1c1b1a; }
-  .swatches input:focus-visible + span { outline: 3px solid #b3262e; outline-offset: 3px; }
-  .swatches .cname { width: 100%; font-size: 12.5px; color: #55514c; margin: 2px 0 0; }
+  .yearsel { border: 0; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .yearsel legend { font-size: 12.5px; color: #55514c; padding: 0; margin-bottom: 4px; width: 100%; }
+  .yearsel label { position: relative; display: inline-flex; align-items: center; gap: 4px; margin: 0; cursor: pointer; padding: 3px 6px 3px 4px; border-radius: 8px; border: 2px solid transparent; }
+  .yearsel input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .yearsel span { display: block; line-height: 0; }
+  .yearsel em { font-style: normal; font-size: 12.5px; color: #55514c; }
+  .yearsel input:checked ~ span, .yearsel input:checked + span { opacity: 1; }
+  .yearsel label:has(input:checked) { border-color: #1c1b1a; background: #f1eeea; }
+  .yearsel input:focus-visible ~ span { outline: 3px solid #b3262e; }
+  .yearsel .cname { width: 100%; font-size: 12.5px; color: #55514c; margin: 2px 0 0; }
   .addrow.admin-only + .hint { border-top: 0; }
   #importDlg { width: min(460px, 94vw); }
   .imp-note, .imp-text { font-size: 13.5px; line-height: 1.45; margin: 8px 0; }
@@ -134,15 +137,7 @@
   #importDlg .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .mk { background: none; border: 0; }
   .mk svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
-  .legend h2.lg-sub { margin: 14px 0 8px; font-size: 14px; color: var(--muted); font-weight: 500; }
-  .lg-shape { display: inline-flex; width: 22px; justify-content: center; flex: none; }
-  .shapesel { border: 0; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .shapesel legend { font-size: 12.5px; color: #55514c; padding: 0; margin-bottom: 4px; width: 100%; }
-  .shapesel label { position: relative; margin: 0; cursor: pointer; }
-  .shapesel input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .shapesel span { display: block; padding: 3px 4px; border-radius: 8px; border: 2px solid transparent; line-height: 0; }
-  .shapesel input:checked + span { border-color: #1c1b1a; background: #f1eeea; }
-  .shapesel input:focus-visible + span { outline: 3px solid #b3262e; }
+  .lg-shape { display: inline-flex; width: 22px; justify-content: center; flex: none; line-height: 0; }
   .pf .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .pv dl { margin: 6px 0; font-size: 13px; }
   .pv dt { color: #6b6762; font-size: 12px; margin-top: 6px; }
@@ -214,10 +209,8 @@
 <section class="legend" aria-label="Легенда карты">
   <h2>Легенда</h2>
   <ul id="legendList"></ul>
-  <h2 class="lg-sub">Формы меток</h2>
-  <ul id="shapeList"></ul>
-  <p class="legend-hint">Нажмите на цвет или форму, чтобы скрыть или показать такие метки.</p>
-  <p class="legend-hint admin-only">Значок ✎ — переименовать цвет.</p>
+  <p class="legend-hint">Цвет и форма метки обозначают год списка. Нажмите на строку, чтобы скрыть или показать такие метки.</p>
+  <p class="legend-hint admin-only">Значок ✎ — переименовать подпись года.</p>
 </section>
 <div class="toast" id="toast" hidden></div>
 
@@ -225,7 +218,7 @@
   <h2>Импорт списка</h2>
   <p class="imp-note">Выберите файл <b>tb_records.json</b>. Адреса определяются автоматически, примерно один адрес в секунду. Не закрывайте страницу, пока идёт импорт. Если прервётесь, повторный запуск продолжит с того места: записи, уже внесённые в базу, пропускаются.</p>
   <input type="file" id="impFile" accept=".json,application/json" aria-label="Файл со списком">
-  <label for="impYear" class="imp-note">Год списка: по нему выбираются цвет и форма меток, как в легенде</label>
+  <label for="impYear" class="imp-note">Год списка: по нему выбираются цвет и форма меток, как в легенде. Метки всех списков одного года выглядят одинаково.</label>
   <select id="impYear"></select>
   <progress id="impBar" value="0" max="1" hidden></progress>
   <p class="imp-text" id="impText" role="status"></p>
@@ -272,14 +265,10 @@ const YEAR_STYLES = {
   2024: { color: "#d0021b", shape: "diamond" },
   2025: { color: "#7b3fb3", shape: "pin" }
 };
-const DEFAULT_LEGEND = [
-  { color: "#2a6fd1", label: "Данные 2021 года" },
-  { color: "#2f7d4f", label: "Данные 2022 года" },
-  { color: "#e67e00", label: "Данные 2023 года" },
-  { color: "#d0021b", label: "Данные 2024 года" },
-  { color: "#7b3fb3", label: "Данные 2025 года" },
-  { color: "#f2c200", label: "Свободный цвет" }
-];
+// Подписи в легенде: одна строка на год — и цвет, и форма меток этого года.
+const yearLabel = y => `Данные ${y} года`;
+const DEFAULT_LEGEND = Object.entries(YEAR_STYLES).map(([y, s]) => ({ color: s.color, shape: s.shape, label: yearLabel(y) }));
+DEFAULT_LEGEND.push({ color: "#f2c200", shape: "circle", label: "Свободный цвет" });
 const safeColor = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : RED;
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -287,32 +276,53 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const store = {
   async list() {
     const { data, error } = await sb.from("marks").select("*").order("created_at", { ascending: false }).limit(5000);
-    if (error) throw error;
+    if (error) {
+      // Подсказка, если база ещё не готова или нет прав
+      const msg = String(error.message || "");
+      if (/relation .* does not exist|schema cache|Could not find the table/i.test(msg))
+        throw new Error("в базе нет таблицы marks — выполните schema.sql в Supabase (SQL Editor)");
+      if (/permission denied/i.test(msg))
+        throw new Error("нет прав на чтение таблицы marks — выполните обновлённый schema.sql и войдите снова");
+      throw error;
+    }
     return data;
   },
   async add(m) {
     const { data, error } = await sb.from("marks").insert(m).select().single();
-    if (error) throw error;
+    if (error) {
+      const msg = String(error.message || ""), code = String(error.code || "");
+      if (/column .* does not exist|unrecognized|Could not find the .* column/i.test(msg) || code === "42703" || code === "PGRST204") {
+        const miss = (msg.match(/(?:column|field)\s+(?:public\.marks\.)?"?([a-z_]+)/i) || [])[1];
+        throw new Error("в таблице marks нет поля «" + (miss || "новое") + "» — выполните обновлённый schema.sql в Supabase и обновите страницу");
+      }
+      if (/permission denied/i.test(msg) || code === "42501")
+        throw new Error("permission denied for table marks — нужно войти как сотрудник и выполнить новый schema.sql (в нём выданы права роли anon)");
+      if (/relation .* does not exist|Schema cache/i.test(msg))
+        throw new Error("в базе нет таблицы marks — выполните schema.sql в Supabase (SQL Editor)");
+      throw error;
+    }
     return data;
   },
   async listLegend() {
-    const { data, error } = await sb.from("legend").select("*");
-    const rows = (data || []).filter(x => !String(x.color).startsWith("shape:"));
-    (data || []).forEach(x => {                       // подписи форм хранятся с префиксом shape:
-      const sh = typeof SHAPES !== "undefined" && SHAPES.find(y => "shape:" + y.id === x.color);
-      if (sh) sh.label = x.label;
-    });
-    if (error || !rows.length) return DEFAULT_LEGEND;
-    return DEFAULT_LEGEND.map(d => rows.find(x => x.color.toLowerCase() === d.color) || d)
-      .concat(rows.filter(x => !DEFAULT_LEGEND.some(d => d.color === x.color.toLowerCase())));
-  },
-  async setShapeLabel(id, label) {
-    const { error } = await sb.from("legend").upsert({ color: "shape:" + id, label });
-    if (error) throw error;
+    try {
+      const { data, error } = await sb.from("legend").select("*");
+      if (error || !data || !data.length) return DEFAULT_LEGEND;
+      // Подписи годов берём из базы, порядок и цвета — из YEAR_STYLES
+      return DEFAULT_LEGEND.map(d => {
+        const row = data.find(x => String(x.color).toLowerCase() === d.color);
+        return row ? { ...d, label: row.label } : d;
+      }).concat(data
+        .filter(x => !DEFAULT_LEGEND.some(d => d.color === String(x.color).toLowerCase()))
+        .map(x => ({ color: String(x.color), shape: "circle", label: x.label })));
+    } catch { return DEFAULT_LEGEND; }   // таблицы legend может не быть — работаем по умолчанию
   },
   async setLabel(color, label) {
     const { error } = await sb.from("legend").upsert({ color, label });
-    if (error) throw error;
+    if (error) {
+      if (/permission denied|does not exist|relation|incomplete/i.test(String(error.message || "")))
+        throw new Error("нет таблицы legend или прав на запись — выполните обновлённый schema.sql");
+      throw error;
+    }
   },
   async remove(id) {
     const { error, count } = await sb.from("marks").delete({ count: "exact" }).eq("id", id);
@@ -460,14 +470,12 @@ function drawBorder(rings) {
 const insideRepublic = ll => !borderRings.length || borderRings.some(r => pointInRing(ll.lat, ll.lng, r));
 
 /* ---------- Метки ---------- */
-// Формы меток (можно добавлять свои: id и название)
-const SHAPES = [
-  { id: "circle",   label: "Данные 2021 года" },
-  { id: "square",   label: "Данные 2022 года" },
-  { id: "triangle", label: "Данные 2023 года" },
-  { id: "diamond",  label: "Данные 2024 года" },
-  { id: "pin",      label: "Данные 2025 года" }
-];
+// Формы меток берутся из YEAR_STYLES: форма вместе с цветом обозначает год списка.
+const SHAPES = [...new Set(Object.values(YEAR_STYLES).map(s => s.shape))].map(id => ({ id, label: yearLabelByShape(id) }));
+function yearLabelByShape(id) {
+  const e = Object.entries(YEAR_STYLES).find(([, s]) => s.shape === id);
+  return e ? yearLabel(e[0]) : "Форма";
+}
 const safeShape = s => SHAPES.some(x => x.id === s) ? s : "circle";
 const shapeLabel = id => (SHAPES.find(x => x.id === id) || SHAPES[0]).label;
 
@@ -494,12 +502,20 @@ function markIcon(color, shape) {
 
 let marks = [];
 let legend = DEFAULT_LEGEND;
-const hidden = new Set();        // скрытые цвета
-const hiddenShapes = new Set();  // скрытые формы
+const hidden = new Set();        // скрытые подписи легенды (год = цвет + форма)
 const markerById = new Map();
 const layer = L.layerGroup().addTo(map);
-const labelOf = c => (legend.find(l => l.color.toLowerCase() === String(c).toLowerCase()) || {}).label || "";
-const isVisible = m => !hidden.has(safeColor(m.color).toLowerCase()) && !hiddenShapes.has(safeShape(m.shape));
+// Ключ строки легенды: цвет + форма. Метка относится к строке, если совпадает хотя бы цвет (или форма).
+const legKey = l => safeColor(l.color).toLowerCase() + "|" + safeShape(l.shape);
+const legOf = m => {
+  const c = safeColor(m.color).toLowerCase(), s = safeShape(m.shape);
+  return legend.find(l => safeColor(l.color).toLowerCase() === c && safeShape(l.shape) === s)
+      || legend.find(l => safeColor(l.color).toLowerCase() === c)
+      || legend.find(l => safeShape(l.shape) === s)
+      || null;
+};
+const labelOf = c => { const l = legOf({ color: c }); return l ? l.label : ""; };
+const isVisible = m => { const l = legOf(m); return !l || !hidden.has(legKey(l)); };
 const fmtDate = d => d ? String(d).slice(0, 10).split("-").reverse().join(".") : "";
 
 function viewHtml(m) {
@@ -519,7 +535,7 @@ function viewHtml(m) {
   ].filter(r => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   return `<div class="pv">
     <h3>${esc(m.address || m.title || "Адрес не указан")}</h3>
-    <p class="meta"><span class="dot" style="background:${c}"></span> ${esc(labelOf(c))} · ${esc(shapeLabel(sh))}</p>
+    <p class="meta"><span class="lg-shape">${shapeSvg(sh, c, 18)}</span> ${esc((legOf(m) || {}).label || labelOf(c))}</p>
     ${rows ? `<dl>${rows}</dl>` : ""}
     <p class="meta">Добавлено: ${esc(added)}</p>
     <div class="row admin-only"><button class="danger" data-del="${m.id}">Удалить метку</button></div>
@@ -557,44 +573,27 @@ function renderList() {
 function renderLegend() {
   const ul = $("legendList");
   ul.innerHTML = "";
-  const counts = {}, shapeCounts = {};
+  // Одна строка на год: цвет + форма меток этого года.
+  const counts = {};
   marks.forEach(m => {
-    const c = safeColor(m.color).toLowerCase(); counts[c] = (counts[c] || 0) + 1;
-    const s = safeShape(m.shape); shapeCounts[s] = (shapeCounts[s] || 0) + 1;
+    const l = legOf(m);
+    if (l) { const k = legKey(l); counts[k] = (counts[k] || 0) + 1; }
   });
   legend.forEach(l => {
-    const c = l.color.toLowerCase();
+    const c = safeColor(l.color).toLowerCase(), k = legKey(l);
     const li = document.createElement("li");
-    li.innerHTML = `<button type="button" class="lg-item" aria-pressed="${!hidden.has(c)}">
-        <span class="lg-pin" style="background:${safeColor(l.color)}"></span>
-        <span class="lg-label">${esc(l.label)}</span><span class="lg-count">${counts[c] || 0}</span></button>
-      <button type="button" class="lg-edit admin-only" aria-label="Переименовать цвет">✎</button>`;
-    li.children[0].addEventListener("click", () => { hidden.has(c) ? hidden.delete(c) : hidden.add(c); refresh(); });
+    li.innerHTML = `<button type="button" class="lg-item" aria-pressed="${!hidden.has(k)}">
+        <span class="lg-shape">${shapeSvg(safeShape(l.shape), c, 20)}</span>
+        <span class="lg-label">${esc(l.label)}</span><span class="lg-count">${counts[k] || 0}</span></button>
+      <button type="button" class="lg-edit admin-only" aria-label="Переименовать подпись года">✎</button>`;
+    li.children[0].addEventListener("click", () => { hidden.has(k) ? hidden.delete(k) : hidden.add(k); refresh(); });
     li.children[1].addEventListener("click", async () => {
-      const v = prompt("Название для этого цвета:", l.label);
+      const v = prompt("Название для этой метки (цвет и форма):", l.label);
       if (v === null || !v.trim()) return;
-      try { await store.setLabel(l.color, v.trim().slice(0, 60)); l.label = v.trim().slice(0, 60); refresh(); toast("Легенда обновлена"); }
+      try { await store.setLabel(c, v.trim().slice(0, 60)); l.label = v.trim().slice(0, 60); refresh(); toast("Легенда обновлена"); }
       catch (err) { toast("Не удалось сохранить: " + (err.message || "нет прав или нет таблицы legend")); }
     });
     ul.appendChild(li);
-  });
-
-  const sl = $("shapeList");
-  sl.innerHTML = "";
-  SHAPES.forEach(sh => {
-    const li = document.createElement("li");
-    li.innerHTML = `<button type="button" class="lg-item" aria-pressed="${!hiddenShapes.has(sh.id)}">
-        <span class="lg-shape">${shapeSvg(sh.id, "#6b6762", 20)}</span>
-        <span class="lg-label">${esc(sh.label)}</span><span class="lg-count">${shapeCounts[sh.id] || 0}</span></button>
-      <button type="button" class="lg-edit admin-only" aria-label="Переименовать форму">✎</button>`;
-    li.children[0].addEventListener("click", () => { hiddenShapes.has(sh.id) ? hiddenShapes.delete(sh.id) : hiddenShapes.add(sh.id); refresh(); });
-    li.children[1].addEventListener("click", async () => {
-      const v = prompt("Что обозначает эта форма:", sh.label);
-      if (v === null || !v.trim()) return;
-      try { await store.setShapeLabel(sh.id, v.trim().slice(0, 80)); sh.label = v.trim().slice(0, 80); refresh(); toast("Легенда обновлена"); }
-      catch (err) { toast("Не удалось сохранить: " + (err.message || "нет прав")); }
-    });
-    sl.appendChild(li);
   });
 }
 
@@ -649,7 +648,9 @@ map.on("click", e => {
   clearDraft();
   if (!BOUNDS.contains(e.latlng) || !insideRepublic(e.latlng)) { toast("Эта точка за пределами Удмуртии"); return; }
   const { lat, lng } = e.latlng;
-  draft = L.marker(e.latlng, { icon: markIcon(legend[0].color, SHAPES[0].id), interactive: false, opacity: 0.85 }).addTo(map);
+  // По умолчанию метка текущего года (цвет + форма из YEAR_STYLES)
+  const curYear = YEAR_STYLES[String(new Date().getFullYear())] || YEAR_STYLES[2021];
+  draft = L.marker(e.latlng, { icon: markIcon(curYear.color, curYear.shape), interactive: false, opacity: 0.85 }).addTo(map);
 
   formPopup = L.popup({ minWidth: 270, maxWidth: 320, maxHeight: 420, closeOnClick: false, autoPanPadding: [30, 30] })
     .setLatLng(e.latlng)
@@ -671,17 +672,18 @@ map.on("click", e => {
       <input type="text" id="pf-phase" name="phase" maxlength="120" list="dl-phase" autocomplete="off">
       <div class="two">
         <div><label for="pf-gdu">ГДУ</label><input type="text" id="pf-gdu" name="gdu" maxlength="40" list="dl-gdu" autocomplete="off"></div>
-        <div><label for="pf-bk">БК</label><select id="pf-bk" name="bk"><option value="">не указано</option><option value="БК+">БК+</option><option value="БК-">БК−</option></select></div>
+        <div><label for="pf-bk">БК</label><select id="pf-bk" name="bk"><option value="">не указано</option><option value="БК+">БК+</option><option value="БК−">БК−</option></select></div>
       </div>
       <label for="pf-info">Примечание</label>
       <textarea id="pf-info" name="info" maxlength="2000"></textarea>
-      <fieldset class="shapesel"><legend>Форма метки</legend>
-        ${SHAPES.map((s, i) => `<label title="${esc(s.label)}"><input type="radio" name="shape" value="${s.id}" ${i === 0 ? "checked" : ""} aria-label="${esc(s.label)}"><span>${shapeSvg(s.id, "#6b6762", 24)}</span></label>`).join("")}
+      <fieldset class="yearsel"><legend>Год списка — задаёт цвет и форму метки</legend>
+        ${Object.entries(YEAR_STYLES).map(([y, s]) => `<label title="${esc(yearLabel(y))}">
+          <input type="radio" name="ystyle" value="${y}" data-color="${s.color}" data-shape="${s.shape}" ${y === String(new Date().getFullYear()) || Object.keys(YEAR_STYLES)[0] === y ? "checked" : ""} aria-label="${esc(yearLabel(y))}">
+          <span>${shapeSvg(s.shape, s.color, 24)}</span><em>${y}</em></label>`).join("")}
+        <p class="cname" id="pf-cname">${esc((legOf({ color: curYear.color, shape: curYear.shape }) || {}).label || "")}</p>
       </fieldset>
-      <fieldset class="swatches"><legend>Цвет метки</legend>
-        ${legend.map((l, i) => `<label title="${esc(l.label)}"><input type="radio" name="color" value="${safeColor(l.color)}" ${i === 0 ? "checked" : ""} aria-label="${esc(l.label)}"><span style="background:${safeColor(l.color)}"></span></label>`).join("")}
-        <p class="cname" id="pf-cname">${esc(legend[0].label)}</p>
-      </fieldset>
+      <input type="hidden" name="color" id="pf-color" value="${curYear.color}">
+      <input type="hidden" name="shape" id="pf-shape" value="${curYear.shape}">
       ${Object.keys(HINTS).map(datalist).join("")}
       <div class="row">
         <button class="primary" type="submit">Сохранить</button>
@@ -693,10 +695,12 @@ map.on("click", e => {
   if (!form) return;
   form.elements.clinical_form.focus();
   const preview = () => {
-    $("pf-cname").textContent = labelOf(form.elements.color.value);
-    if (draft) draft.setIcon(markIcon(form.elements.color.value, form.elements.shape.value));
+    const r = form.querySelector('input[name="ystyle"]:checked');
+    if (r) { $("pf-color").value = r.dataset.color; $("pf-shape").value = r.dataset.shape; }
+    $("pf-cname").textContent = (legOf({ color: $("pf-color").value, shape: $("pf-shape").value }) || {}).label || "";
+    if (draft) draft.setIcon(markIcon($("pf-color").value, $("pf-shape").value));
   };
-  form.querySelectorAll('input[name="color"], input[name="shape"]').forEach(r => r.addEventListener("change", preview));
+  form.querySelectorAll('input[name="ystyle"]').forEach(r => r.addEventListener("change", preview));
   $("pf-cancel").addEventListener("click", () => map.closePopup());
   reverseGeocode(lat, lng).then(addr => {
     const f = $("pf-addr");
@@ -806,6 +810,10 @@ async function geocodeRecord(g) {
 
 let impList = [], impStop = false, impRunning = false, impFailed = [];
 const impDlg = $("importDlg");
+function stopImportUi() {
+  $("impStop").hidden = true; $("impFile").disabled = false; $("impYear").disabled = false;
+  $("impStart").disabled = impList.length === 0;
+}
 $("importBtn").addEventListener("click", () => { $("impText").textContent = ""; $("impDl").hidden = true; impDlg.showModal(); });
 $("impClose").addEventListener("click", () => { if (impRunning) impStop = true; impDlg.close(); });
 $("impStop").addEventListener("click", () => { impStop = true; $("impStop").disabled = true; });
@@ -839,6 +847,14 @@ $("impDl").addEventListener("click", () => {
 async function runImport() {
   if (impRunning) return;
   impRunning = true; impStop = false; impFailed = [];
+  const ys = YEAR_STYLES[$("impYear").value] || YEAR_STYLES[2021];
+  // Проверяем доступ к базе до импорта: иначе все строки упадут с permission denied
+  try { marks = await store.list(); }
+  catch (err) {
+    stopImportUi();
+    $("impText").textContent = "Импорт не начат: " + (err.message || "нет связи") + ". Проверьте вход и выполненный schema.sql.";
+    return;
+  }
   const exist = new Set(marks.map(keyOf));
   const todo = impList.filter(r => !exist.has(keyOf(r)));
   const bar = $("impBar"); bar.hidden = false; bar.max = todo.length; bar.value = 0;
@@ -853,8 +869,7 @@ async function runImport() {
       if (!pos) { impFailed.push(r); }
       else {
         const { geo, ...fields } = r;
-        const ys = YEAR_STYLES[$("impYear").value] || YEAR_STYLES[2021];
-        fields.color = ys.color; fields.shape = ys.shape;
+        fields.color = ys.color; fields.shape = ys.shape;   // цвет и форма — по выбранному году списка
         const clean = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === "" ? null : v]));
         const row = await store.add({ ...clean, lat: pos.lat, lng: pos.lng, geo_quality: pos.quality });
         if (!markerById.has(row.id)) { addMarker(row); marks = [row, ...marks]; }
@@ -864,7 +879,13 @@ async function runImport() {
     } catch (err) {
       impFailed.push(r); errStreak++;
       console.error(err);
-      if (errStreak >= 3) { stopMsg = "Остановлено из-за ошибок: " + (err.message || "нет связи") + ". Проверьте вход и выполненный schema.sql."; break; }
+      if (errStreak >= 3) {
+        stopMsg = "Остановлено из-за ошибок: " + (err.message || "нет связи");
+        if (/permission denied|does not exist|нет прав|schema/i.test(stopMsg))
+          stopMsg += ". Откройте Supabase → SQL Editor и выполните файл schema.sql из репозитория целиком (он пересоздаёт таблицу marks со всеми полями и выдаёт права), затем обновите страницу и войдите снова.";
+        else stopMsg += ". Проверьте вход и выполненный schema.sql.";
+        break;
+      }
     }
     bar.value = i + 1;
     $("impText").textContent = `Обработано ${i + 1} из ${todo.length}. Добавлено на карту: ${ok} (точно по дому: ${exact}). Не найдено: ${impFailed.length}.`;
@@ -872,8 +893,7 @@ async function runImport() {
   }
   refresh();
   impRunning = false;
-  $("impStop").hidden = true; $("impFile").disabled = false; $("impYear").disabled = false;
-  $("impStart").disabled = false;
+  stopImportUi();
   $("impText").textContent = `${stopMsg ? stopMsg + " " : "Готово. "}Добавлено на карту: ${ok} (точно по дому: ${exact}, по улице или населённому пункту: ${ok - exact}). Не найдено: ${impFailed.length}.`;
   $("impDl").hidden = impFailed.length === 0;
 }
