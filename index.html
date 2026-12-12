@@ -109,6 +109,10 @@
   .pv dl { margin: 6px 0; font-size: 13px; }
   .pv dt { color: #6b6762; font-size: 12px; margin-top: 6px; }
   .pv dd { margin: 0; overflow-wrap: anywhere; }
+  .cityrow { display: flex; align-items: center; gap: 8px; padding: 8px 18px; border-bottom: 1px solid var(--line); }
+  .cityrow label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .cityrow select { flex: 1; min-width: 0; }
+  #importDlg hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0 6px; }
   .addrow { padding: 12px 18px 0; }
   .addrow button { width: 100%; padding: 10px 12px; }
   .addrow button.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
@@ -163,6 +167,10 @@
   <div class="addrow"><button type="button" class="primary" id="addBtn">+ Добавить отметку</button></div>
   <div class="addrow admin-only"><button type="button" id="importBtn">Импорт списка из файла</button></div>
   <p class="hint" id="hint">Данные о случаях доступны только сотрудникам. Нажмите «Вход для сотрудников».</p>
+  <div class="cityrow">
+    <label for="cityFilter">Город / район</label>
+    <select id="cityFilter" aria-label="Фильтр списка по городам и районам"><option value="">Все города и районы</option></select>
+  </div>
   <ul id="list"></ul>
 </aside>
 
@@ -190,6 +198,9 @@
     <button type="button" id="impClose">Закрыть</button>
   </div>
   <p><button type="button" id="impDl" hidden>Скачать список ненайденных адресов</button></p>
+  <hr>
+  <p class="imp-note">Если метки, загруженные раньше, стоят не на своих улицах, их можно перепроверить: поиск сверит улицу, дом и город и передвинет метку. Занимает 10–25 минут, страницу не закрывайте.</p>
+  <button type="button" id="impRefine">Уточнить координаты загруженных меток</button>
 </dialog>
 
 <dialog id="loginDlg">
@@ -308,6 +319,11 @@ const store = {
         throw new Error("нет таблицы legend или прав на запись — выполните обновлённый schema.sql");
       throw error;
     }
+  },
+  async update(id, patch) {
+    const { data, error } = await sb.from("marks").update(patch).eq("id", id).select().single();
+    if (error) throw error;
+    return data;
   },
   async remove(id) {
     const { error, count } = await sb.from("marks").delete({ count: "exact" }).eq("id", id);
@@ -491,7 +507,9 @@ const legOf = m => {
       || null;
 };
 const labelOf = c => { const l = legOf({ color: c }); return l ? l.label : ""; };
-const isVisible = m => { const l = legOf(m); return !l || !hidden.has(legKey(l)); };
+let cityFilter = "";
+const cityOf = m => String(m.address || "").split(",")[0].trim().replace(/^г\.?\s*/i, "") || "Без адреса";
+const isVisible = m => { const l = legOf(m); return (!l || !hidden.has(legKey(l))) && (!cityFilter || cityOf(m) === cityFilter); };
 const fmtDate = d => d ? String(d).slice(0, 10).split("-").reverse().join(".") : "";
 
 function viewHtml(m) {
@@ -512,7 +530,10 @@ function viewHtml(m) {
     <div class="row admin-only"><button type="button" data-fio="${m.id}">Изменить ФИО</button> <button class="danger" data-del="${m.id}">Удалить метку</button></div>
   </div>`;
 }
+const sigById = new Map();
+const sigOf = r => [r.lat, r.lng, r.color, r.shape, r.address, r.geo_quality, r.year].join("|");
 function addMarker(m) {
+  sigById.set(m.id, sigOf(m));
   const mk = L.marker([m.lat, m.lng], { icon: markIcon(safeColor(m.color), m.shape), title: m.address || "" })
     .bindPopup(() => viewHtml(m), { minWidth: 270, maxWidth: 320, maxHeight: 380 });
   markerById.set(m.id, mk);
@@ -572,7 +593,25 @@ function renderLegend() {
   });
 }
 
+function renderCities() {
+  const sel = $("cityFilter");
+  const counts = new Map();
+  marks.forEach(m => { const c = cityOf(m); counts.set(c, (counts.get(c) || 0) + 1); });
+  if (cityFilter && !counts.has(cityFilter)) cityFilter = "";
+  const items = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru"));
+  sel.innerHTML = `<option value="">Все города и районы (${marks.length})</option>` + items.map(([c, n]) => `<option value="${esc(c)}">${esc(c)} (${n})</option>`).join("");
+  sel.value = cityFilter;
+}
+$("cityFilter").addEventListener("change", e => {
+  cityFilter = e.target.value;
+  refresh();
+  const vis = marks.filter(isVisible);
+  if (cityFilter && vis.length) map.fitBounds(L.latLngBounds(vis.map(m => [m.lat, m.lng])), { padding: [40, 40], maxZoom: 15 });
+  else if (!cityFilter) showAll();
+});
+
 function refresh() {
+  renderCities();
   marks.forEach(m => {
     const mk = markerById.get(m.id);
     if (!mk) return;
@@ -584,10 +623,18 @@ function refresh() {
   renderLegend();
 }
 
+function replaceMark(row) {
+  const old = markerById.get(row.id);
+  if (old) layer.removeLayer(old);
+  markerById.delete(row.id);
+  marks = marks.map(x => x.id === row.id ? row : x);
+  addMarker(row);
+}
 function applyRows(rows) {
-  if (rows.length === marks.length && rows.every(r => markerById.has(r.id))) return;
+  const changed = new Set(rows.filter(r => markerById.has(r.id) && sigById.get(r.id) !== sigOf(r)).map(r => r.id));
+  if (rows.length === marks.length && rows.every(r => markerById.has(r.id)) && !changed.size) return;
   const ids = new Set(rows.map(r => r.id));
-  for (const [id, mk] of [...markerById]) if (!ids.has(id)) { layer.removeLayer(mk); markerById.delete(id); }
+  for (const [id, mk] of [...markerById]) if (!ids.has(id) || changed.has(id)) { layer.removeLayer(mk); markerById.delete(id); }
   rows.forEach(r => { if (!markerById.has(r.id)) addMarker(r); });
   marks = rows;
   refresh();
@@ -755,50 +802,145 @@ $("searchForm").addEventListener("submit", async e => {
 /* ---------- Импорт списка из файла ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const keyOf = r => [r.birth_date || "", r.cvkk_date || "", String(r.address || "").trim().toLowerCase()].join("|");
+/* GEO-BEGIN */
+try { localStorage.removeItem("geo_cache_v1"); } catch {}   // старый кэш содержал неточные ответы
 let geoCache = {};
-try { geoCache = JSON.parse(localStorage.getItem("geo_cache_v1") || "{}"); } catch {}
-const saveCache = () => { try { localStorage.setItem("geo_cache_v1", JSON.stringify(geoCache)); } catch {} };
+try { geoCache = JSON.parse(localStorage.getItem("geo_cache_v2") || "{}"); } catch {}
+const saveCache = () => { try { localStorage.setItem("geo_cache_v2", JSON.stringify(geoCache)); } catch { geoCache = {}; } };
 let lastNominatim = 0;
 
-async function nominatim(q) {
-  if (q in geoCache) return geoCache[q];
-  const wait = 1100 - (Date.now() - lastNominatim);
-  if (wait > 0) await sleep(wait);
-  lastNominatim = Date.now();
-  const vb = "51.15,58.60,54.35,55.85";
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ru&addressdetails=1&limit=1&countrycodes=ru&bounded=1&viewbox=${vb}&q=${encodeURIComponent(q)}`);
-  if (!r.ok) throw new Error("геокодер ответил " + r.status);
-  const it = (await r.json())[0];
-  const res = it ? { lat: +it.lat, lng: +it.lon, house: Boolean(it.address && it.address.house_number), road: Boolean(it.address && it.address.road) } : null;
-  geoCache[q] = res; saveCache();
-  return res;
+/* --- разбор адреса из списка: «Район, Нас.пункт ул.Улица д.12 кв.3» --- */
+const KIND_ABBR = { "ул": "улица", "пер": "переулок", "пр": "проспект", "пр-кт": "проспект", "б-р": "бульвар", "мкр": "микрорайон", "ш": "шоссе", "пл": "площадь", "наб": "набережная", "туп": "тупик", "проезд": "проезд" };
+const KIND_RE = "(?:пр-кт|б-р|проезд|ул|пер|пр|мкр|ш|пл|наб|туп)";
+function parseAddress(line) {
+  const g = { area: "", place: "", kind: "", street: "", house: "", city: false };
+  const s = String(line || "");
+  const i = s.indexOf(",");
+  const area = (i < 0 ? s : s.slice(0, i)).trim();
+  const rest = i < 0 ? "" : s.slice(i + 1).trim();
+  g.city = area.startsWith("г.");
+  g.area = area.replace(/^г\.\s*/, "");
+  const m = rest.match(new RegExp("(?<![А-Яа-яЁё])(" + KIND_RE + ")\\.\\s*(.+?)(?=\\s+д\\.|\\s+кв\\.|$)"));
+  if (m) { g.kind = KIND_ABBR[m[1]] || "улица"; g.street = m[2].trim(); g.place = rest.slice(0, m.index).trim(); }
+  else g.place = rest.replace(/\s+д\.\s*\S*|\s+кв\.\s*\S*/g, "").trim();
+  g.place = g.place.replace(/\s+(с|п|д|дер|р\.п|пгт|пос|ст)\.?$/, "").trim();
+  const h = rest.match(/(?<![А-Яа-яЁё])д\.\s*(\d[\dА-Яа-я/\-]*)/);
+  g.house = h ? h[1] : "";
+  return g;
 }
-async function geocodeRecord(g) {
-  const tail = [g.city ? "" : g.area, "Удмуртская Республика"].filter(Boolean).join(", ");
-  const place = g.place || g.area;
-  if (!place) return null;
-  const street = g.street ? `${g.kind || "улица"} ${g.street}` : "";
-  const tries = [];
-  if (street && g.house) tries.push([`${place}, ${street}, ${g.house}, ${tail}`, "house"]);
-  if (street) tries.push([`${place}, ${street}, ${tail}`, "street"]);
-  tries.push([`${place}, ${tail}`, "place"]);
-  for (const [q, level] of tries) {
-    const res = await nominatim(q);
-    if (!res) continue;
-    const ll = L.latLng(res.lat, res.lng);
-    if (!BOUNDS.contains(ll) || !insideRepublic(ll)) continue;
-    const quality = level === "house" ? (res.house ? "дом" : res.road ? "улица" : "населённый пункт")
-                  : level === "street" ? (res.road ? "улица" : "населённый пункт") : "населённый пункт";
-    return { lat: res.lat, lng: res.lng, quality };
+
+/* --- сравнение названий: учитываем падежи и порядок слов --- */
+const ruNorm = s => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9\- ]+/g, " ").replace(/\s+/g, " ").trim();
+const GEO_STOP = new Set(["улица", "ул", "переулок", "пер", "проспект", "пр", "бульвар", "шоссе", "ш", "проезд", "микрорайон", "мкр", "площадь", "пл", "набережная", "наб", "тупик", "туп", "имени", "им", "город", "г", "село", "с", "деревня", "д", "поселок", "п", "пгт", "район", "республика", "удмуртская", "муниципальный", "округ", "городской", "сельское", "поселение"]);
+const ENDINGS = ["ого", "его", "ому", "ему", "ой", "ей", "ая", "яя", "ую", "юю", "ое", "ее", "ый", "ий", "ые", "ие", "ых", "их", "ым", "им", "ом", "ем", "ам", "ям", "ов", "ев", "а", "я", "у", "ю", "ы", "и", "е", "о"];
+const stemTok = t => {
+  if (/^\d/.test(t)) return t.match(/^\d+/)[0];
+  for (const e of ENDINGS) if (t.length - e.length >= 3 && t.endsWith(e)) return t.slice(0, -e.length);
+  return t;
+};
+const toks = s => ruNorm(s).split(" ").filter(t => t && !GEO_STOP.has(t)).map(stemTok);
+const KIND_STEM = { "улица": "улиц", "переулок": "переул", "проспект": "проспект", "бульвар": "бульвар", "шоссе": "шоссе", "проезд": "проезд", "микрорайон": "микрорайон", "площадь": "площад", "набережная": "набереж", "тупик": "тупик" };
+function kindConflict(roadText, kind, streetToks) {       // «переулок» вместо «улицы» и наоборот
+  const want = KIND_STEM[kind] || "улиц";
+  const rest = ruNorm(roadText).split(" ").filter(w => !streetToks.includes(stemTok(w))).join(" ");
+  if (rest.includes(want)) return false;
+  return Object.values(KIND_STEM).some(st => st !== want && rest.includes(st));
+}
+const normHouse = h => String(h || "").toLowerCase().replace(/ё/g, "е").replace(/^\s*д\.?\s*/, "").replace(/\s*(?:корпус|корп\.?|к\.?)\s*(?=\d)/g, "/").replace(/[\s\-]/g, "");
+const cleanStreet = s => String(s || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+const cleanPlace = p => String(p || "").replace(/^(?:с|п|д|дер|р\.п|пгт|пос|ст)\.\s*/i, "").trim();
+const PLACE_TYPES = new Set(["city", "town", "village", "hamlet", "suburb", "neighbourhood", "locality", "isolated_dwelling", "borough", "city_district", "quarter", "municipality", "administrative"]);
+
+async function search(q) {
+  const params = new URLSearchParams({ format: "jsonv2", "accept-language": "ru", addressdetails: "1", limit: "5", countrycodes: "ru", bounded: "1", viewbox: "51.15,58.60,54.35,55.85" });
+  if (typeof q === "string") params.set("q", q); else Object.entries(q).forEach(([k, v]) => v && params.set(k, v));
+  const key = params.toString();
+  if (key in geoCache) return geoCache[key];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const wait = 1100 - (Date.now() - lastNominatim);   // не чаще 1 запроса в секунду
+    if (wait > 0) await sleep(wait);
+    lastNominatim = Date.now();
+    const r = await fetch("https://nominatim.openstreetmap.org/search?" + key);
+    if (r.status === 429 || r.status === 503) { await sleep(6000); continue; }
+    if (!r.ok) throw new Error("геокодер ответил " + r.status);
+    const list = (await r.json()).map(it => {
+      const a = it.address || {};
+      return { lat: it.lat, lon: it.lon, name: it.name, display_name: it.display_name, category: it.category, addresstype: it.addresstype,
+               address: { house_number: a.house_number, road: a.road, pedestrian: a.pedestrian, footway: a.footway, path: a.path, residential: a.residential } };
+    });
+    geoCache[key] = list; saveCache();
+    return list;
   }
-  return null;
+  throw new Error("геокодер перегружен, повторите позже");
 }
+
+function evalCand(c, want) {
+  const a = c.address || {};
+  const roadText = [a.road, a.pedestrian, a.footway, a.path, a.residential, c.category === "highway" ? c.name : ""].filter(Boolean).join(" ");
+  const roadSet = new Set(toks(roadText));
+  const dispSet = new Set(toks(c.display_name));
+  const nameSet = new Set(toks(c.name));
+  const roadOk = want.streetToks.length > 0 && want.streetToks.every(t => roadSet.has(t));
+  return {
+    roadOk,
+    placeOk: want.placeToks.length > 0 && want.placeToks.every(t => dispSet.has(t)),
+    areaOk: want.areaToks.length > 0 && want.areaToks.every(t => dispSet.has(t)),
+    nameIsPlace: want.placeToks.length > 0 && want.placeToks.every(t => nameSet.has(t)),
+    houseOk: Boolean(want.house) && Boolean(a.house_number) && normHouse(a.house_number) === normHouse(want.house),
+    conflict: roadOk && kindConflict(roadText, want.kind, want.streetToks)
+  };
+}
+// Выбор лучшего результата, который действительно подходит по улице, дому и городу
+function pickBest(cands, want, level) {
+  let best = null, bestScore = 0;
+  for (const c of cands) {
+    const e = evalCand(c, want), loc = e.placeOk || e.areaOk;
+    let score = 0;
+    if (level === "house" && e.houseOk && e.roadOk && loc && !e.conflict) score = 10;
+    else if (level === "street" && e.roadOk && loc && !e.conflict) score = 5;
+    else if (level === "place" && e.nameIsPlace && (PLACE_TYPES.has(c.addresstype) || c.category === "place" || c.category === "boundary")) score = 1;
+    if (!score) continue;
+    score += (e.placeOk ? 2 : 0) + (e.areaOk ? 1 : 0);
+    if (score > bestScore) { best = c; bestScore = score; }
+  }
+  return best;
+}
+
+async function geocodeRecord(g) {
+  const place = cleanPlace(g.place || g.area);
+  const areaTxt = g.city ? "" : g.area;
+  const kind = g.kind || "улица", street = cleanStreet(g.street);
+  const want = { placeToks: toks(place), areaToks: toks(areaTxt), street, kind, streetToks: toks(street), house: g.house || "" };
+  if (!want.placeToks.length && !want.areaToks.length) return null;
+  const state = "Удмуртская Республика", country = "Россия";
+  const inside = c => { const ll = L.latLng(+c.lat, +c.lon); return BOUNDS.contains(ll) && insideRepublic(ll); };
+  const res = (c, quality) => ({ lat: +c.lat, lng: +c.lon, quality });
+  const seen = [];
+  const run = async q => { const list = (await search(q)).filter(inside); seen.push(...list); return list; };
+
+  if (street && want.house) {
+    let c = pickBest(await run({ street: `${want.house} ${kind} ${street}`, city: place, state, country }), want, "house");
+    if (c) return res(c, "дом");
+    c = pickBest(await run(`${want.house} ${kind} ${street}, ${place}, ${areaTxt ? areaTxt + ", " : ""}${state}`), want, "house");
+    if (c) return res(c, "дом");
+  }
+  if (street) {
+    let c = pickBest(seen, want, "street");
+    if (!c) c = pickBest(await run({ street: `${kind} ${street}`, city: place, state, country }), want, "street");
+    if (!c) c = pickBest(await run(`${kind} ${street}, ${place}, ${areaTxt ? areaTxt + ", " : ""}${state}`), want, "street");
+    if (c) return res(c, "улица");
+  }
+  const c = pickBest(await run(`${place}, ${areaTxt ? areaTxt + ", " : ""}${state}`), want, "place");
+  return c ? res(c, "населённый пункт") : null;
+}
+/* GEO-END */
 
 let impList = [], impStop = false, impRunning = false, impFailed = [];
 const impDlg = $("importDlg");
 function stopImportUi() {
   $("impStop").hidden = true; $("impFile").disabled = false; $("impYear").disabled = false;
   $("impStart").disabled = impList.length === 0;
+  $("impRefine").disabled = false;
 }
 $("importBtn").addEventListener("click", () => { $("impText").textContent = ""; $("impDl").hidden = true; impDlg.showModal(); });
 $("impClose").addEventListener("click", () => { if (impRunning) impStop = true; impDlg.close(); });
@@ -843,7 +985,7 @@ async function runImport() {
   const exist = new Set(marks.map(keyOf));
   const todo = impList.filter(r => !exist.has(keyOf(r)));
   const bar = $("impBar"); bar.hidden = false; bar.max = todo.length; bar.value = 0;
-  $("impStart").disabled = true; $("impFile").disabled = true; $("impYear").disabled = true;
+  $("impStart").disabled = true; $("impFile").disabled = true; $("impYear").disabled = true; $("impRefine").disabled = true;
   $("impStop").hidden = false; $("impStop").disabled = false; $("impDl").hidden = true;
   let ok = 0, exact = 0, errStreak = 0, stopMsg = "";
   for (let i = 0; i < todo.length; i++) {
@@ -886,6 +1028,44 @@ async function runImport() {
   $("impDl").hidden = impFailed.length === 0;
 }
 
+async function runRefine() {
+  if (impRunning) return;
+  const list = marks.filter(m => m.address && m.geo_quality);
+  if (!list.length) { $("impText").textContent = "Нет загруженных меток для проверки."; return; }
+  impRunning = true; impStop = false; impFailed = [];
+  const bar = $("impBar"); bar.hidden = false; bar.max = list.length; bar.value = 0;
+  $("impStart").disabled = true; $("impFile").disabled = true; $("impYear").disabled = true; $("impRefine").disabled = true;
+  $("impStop").hidden = false; $("impStop").disabled = false; $("impDl").hidden = true;
+  const rank = { "населённый пункт": 1, "улица": 2, "дом": 3 };
+  let moved = 0, far = 0, same = 0, kept = 0, errStreak = 0, stopMsg = "", done = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (impStop) { stopMsg = "Остановлено."; break; }
+    const m = list[i];
+    try {
+      const pos = await geocodeRecord(parseAddress(m.address));
+      if (!pos || (pos.quality === "населённый пункт" && (rank[m.geo_quality] || 0) > 1)) { kept++; impFailed.push(m); }
+      else {
+        const dist = L.latLng(m.lat, m.lng).distanceTo([pos.lat, pos.lng]);
+        if (dist < 5 && pos.quality === m.geo_quality) same++;
+        else { replaceMark(await store.update(m.id, { lat: pos.lat, lng: pos.lng, geo_quality: pos.quality })); moved++; if (dist > 100) far++; }
+      }
+      errStreak = 0;
+    } catch (err) {
+      errStreak++; console.error(err);
+      if (errStreak >= 3) { stopMsg = "Остановлено из-за ошибок: " + (err.message || "нет связи") + "."; break; }
+    }
+    done = i + 1; bar.value = done;
+    $("impText").textContent = `Проверено ${done} из ${list.length}. Сдвинуто: ${moved}, без изменений: ${same}, не подтверждено: ${kept}.`;
+    if (done % 10 === 0) refresh();
+  }
+  refresh();
+  impRunning = false;
+  stopImportUi();
+  $("impText").textContent = `${stopMsg ? stopMsg + " " : "Готово. "}Проверено: ${done}. Сдвинуто: ${moved} (на 100 м и дальше: ${far}), без изменений: ${same}, не удалось подтвердить: ${kept} (эти метки оставлены как были).`;
+  $("impDl").hidden = impFailed.length === 0;
+}
+$("impRefine").addEventListener("click", () => runRefine());
+
 /* ---------- Старт и синхронизация ---------- */
 async function loadAll() {
   try {
@@ -910,6 +1090,7 @@ sb.auth.onAuthStateChange((_e, session) => {
     .on("postgres_changes", { event: "*", schema: "public", table: "marks" }, p => {
       if (p.eventType === "INSERT") applyRows([p.new, ...marks.filter(m => m.id !== p.new.id)]);
       else if (p.eventType === "DELETE") applyRows(marks.filter(m => m.id !== p.old.id));
+      else if (p.eventType === "UPDATE") applyRows(marks.map(m => m.id === p.new.id ? p.new : m));
     }).subscribe();
   setInterval(() => { if (isAdmin) { store.list().then(applyRows).catch(() => {}); store.listFio().then(m => { fioById = m; }).catch(() => {}); } }, 30000);
   setInterval(() => store.listLegend().then(l => { if (JSON.stringify(l) !== JSON.stringify(legend)) { legend = l; refresh(); } }).catch(() => {}), 30000);
