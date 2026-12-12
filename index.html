@@ -249,7 +249,7 @@ const store = {
     }
     return data;
   },
-  async add(m) {
+  async add(m, fio) {
     const { data, error } = await sb.from("marks").insert(m).select().single();
     if (error) {
       const msg = String(error.message || ""), code = String(error.code || "");
@@ -263,7 +263,27 @@ const store = {
         throw new Error("в базе нет таблицы marks — выполните schema.sql в Supabase (SQL Editor)");
       throw error;
     }
+    if (fio !== undefined) {               // ФИО хранится отдельно и доступно только сотрудникам
+      try { await this.setFio(data.id, fio); }
+      catch (e) { await sb.from("marks").delete().eq("id", data.id); throw e; }
+    }
     return data;
+  },
+  async listFio() {
+    const { data, error } = await sb.from("marks_private").select("mark_id, fio").limit(10000);
+    if (error) throw error;
+    return new Map((data || []).map(r => [r.mark_id, r.fio]));
+  },
+  async setFio(id, fio) {
+    const { error } = await sb.from("marks_private").upsert({ mark_id: id, fio: fio || null });
+    if (error) {
+      const msg = String(error.message || "");
+      if (/relation .* does not exist|schema cache|Could not find the table/i.test(msg))
+        throw new Error("в базе нет таблицы marks_private — выполните schema.sql в Supabase");
+      if (/permission denied|row-level security/i.test(msg))
+        throw new Error("нет прав на запись ФИО — войдите как сотрудник");
+      throw error;
+    }
   },
   async listLegend() {
     try {
@@ -306,6 +326,7 @@ function toast(text) {
 function setStatus(text, warn) { const st = $("status"); st.textContent = text; st.classList.toggle("demo", Boolean(warn)); }
 
 /* ---------- Вход администратора ---------- */
+let fioById = new Map();   // ФИО: загружается только после входа сотрудника
 let isAdmin = false, addMode = false;
 function updateAddUi() {
   const mapEl = $("map");
@@ -325,7 +346,7 @@ function applySession(session) {
   document.body.classList.toggle("is-admin", isAdmin);
   $("loginBtn").hidden = isAdmin;
   $("who").textContent = isAdmin ? "Вы вошли: " + (session.user.email || "сотрудник") : "";
-  if (!isAdmin) addMode = false;
+  if (!isAdmin) { addMode = false; fioById = new Map(); }
   updateAddUi();
   if (was !== isAdmin && typeof refresh === "function") { try { refresh(); } catch {} }
 }
@@ -477,6 +498,7 @@ function viewHtml(m) {
   const c = safeColor(m.color), sh = safeShape(m.shape);
   const added = new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" });
   const rows = [
+    ["ФИО", isAdmin ? fioById.get(m.id) : ""],
     ["Место работы", m.workplace], ["Дата рождения", fmtDate(m.birth_date)], ["Дата ЦВКК", fmtDate(m.cvkk_date)],
     ["Место и обстоятельства выявления", m.detection], ["Клиническая форма туберкулёза", m.clinical_form],
     ["Фаза туберкулёзного процесса", m.phase], ["ГДУ", m.gdu], ["БК", m.bk],
@@ -487,12 +509,12 @@ function viewHtml(m) {
     <p class="meta"><span class="lg-shape">${shapeSvg(sh, c, 18)}</span> ${esc((legOf(m) || {}).label || labelOf(c))}</p>
     ${rows ? `<dl>${rows}</dl>` : ""}
     <p class="meta">Добавлено: ${esc(added)}</p>
-    <div class="row admin-only"><button class="danger" data-del="${m.id}">Удалить метку</button></div>
+    <div class="row admin-only"><button type="button" data-fio="${m.id}">Изменить ФИО</button> <button class="danger" data-del="${m.id}">Удалить метку</button></div>
   </div>`;
 }
 function addMarker(m) {
   const mk = L.marker([m.lat, m.lng], { icon: markIcon(safeColor(m.color), m.shape), title: m.address || "" })
-    .bindPopup(viewHtml(m), { minWidth: 270, maxWidth: 320, maxHeight: 380 });
+    .bindPopup(() => viewHtml(m), { minWidth: 270, maxWidth: 320, maxHeight: 380 });
   markerById.set(m.id, mk);
   if (isVisible(m)) layer.addLayer(mk);
 }
@@ -611,6 +633,8 @@ map.on("click", e => {
     .setLatLng(e.latlng)
     .setContent(`<form class="pf" id="pf">
       <p class="coords">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
+      <label for="pf-fio">ФИО (видно только сотрудникам)</label>
+      <input type="text" id="pf-fio" name="fio" maxlength="200" autocomplete="off">
       <label for="pf-addr">Место жительства, работы</label>
       <input type="text" id="pf-addr" name="address" maxlength="250" placeholder="Определяется…" required>
       <label for="pf-work">Место работы</label>
@@ -667,12 +691,14 @@ map.on("click", e => {
     btn.disabled = true;
     const v = n => form.elements[n].value.trim() || null;
     try {
+      const fio = v("fio") || "";
       const row = await store.add({
         year: parseInt(form.elements.ystyle.value),
         address: v("address"), workplace: v("workplace"), birth_date: v("birth_date"), cvkk_date: v("cvkk_date"),
         detection: v("detection"), clinical_form: v("clinical_form"), phase: v("phase"), gdu: v("gdu"), bk: v("bk"), info: v("info"),
         color: form.elements.color.value, shape: form.elements.shape.value, lat, lng
-      });
+      }, fio);
+      fioById.set(row.id, fio);
       map.closePopup();
       setAddMode(false);
       if (!markerById.has(row.id)) { addMarker(row); marks = [row, ...marks]; refresh(); }
@@ -696,6 +722,20 @@ document.addEventListener("click", async e => {
     applyRows(marks.filter(m => String(m.id) !== id));
     toast("Метка удалена");
   } catch (err) { toast("Не удалось удалить: " + err.message); }
+});
+
+document.addEventListener("click", async e => {
+  const id = Number(e.target?.dataset?.fio);
+  if (!id || !isAdmin) return;
+  const v = prompt("ФИО:", fioById.get(id) || "");
+  if (v === null) return;
+  try {
+    await store.setFio(id, v.trim());
+    fioById.set(id, v.trim());
+    const mk = markerById.get(id);
+    if (mk) { mk.closePopup(); mk.openPopup(); }
+    toast("ФИО сохранено");
+  } catch (err) { toast("Не удалось сохранить: " + err.message); }
 });
 
 /* ---------- Поиск адреса ---------- */
@@ -813,12 +853,13 @@ async function runImport() {
       const pos = await geocodeRecord(r.geo || {});
       if (!pos) { impFailed.push(r); }
       else {
-        const { geo, ...fields } = r;
+        const { geo, fio, ...fields } = r;
         fields.year = parseInt($("impYear").value);
         fields.color = ys.color; 
         fields.shape = ys.shape;
         const clean = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === "" ? null : v]));
-        const row = await store.add({ ...clean, lat: pos.lat, lng: pos.lng, geo_quality: pos.quality });
+        const row = await store.add({ ...clean, lat: pos.lat, lng: pos.lng, geo_quality: pos.quality }, fio || "");
+        fioById.set(row.id, fio || "");
         if (!markerById.has(row.id)) { addMarker(row); marks = [row, ...marks]; }
         ok++; if (pos.quality === "дом") exact++;
       }
@@ -850,6 +891,8 @@ async function loadAll() {
   try {
     legend = await store.listLegend();
     applyRows(await store.list());
+    if (isAdmin) { fioById = await store.listFio().catch(err => { console.error(err); toast("ФИО не загружены: " + err.message); return new Map(); }); }
+    else fioById = new Map();
     refresh();
   } catch (err) { console.error(err); setStatus("Не удалось загрузить метки из базы", true); }
 }
@@ -868,7 +911,7 @@ sb.auth.onAuthStateChange((_e, session) => {
       if (p.eventType === "INSERT") applyRows([p.new, ...marks.filter(m => m.id !== p.new.id)]);
       else if (p.eventType === "DELETE") applyRows(marks.filter(m => m.id !== p.old.id));
     }).subscribe();
-  setInterval(() => { if (isAdmin) store.list().then(applyRows).catch(() => {}); }, 30000);
+  setInterval(() => { if (isAdmin) { store.list().then(applyRows).catch(() => {}); store.listFio().then(m => { fioById = m; }).catch(() => {}); } }, 30000);
   setInterval(() => store.listLegend().then(l => { if (JSON.stringify(l) !== JSON.stringify(legend)) { legend = l; refresh(); } }).catch(() => {}), 30000);
 })();
 </script>
