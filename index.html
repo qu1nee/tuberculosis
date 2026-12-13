@@ -802,8 +802,7 @@ $("searchForm").addEventListener("submit", async e => {
 /* ---------- Импорт списка из файла ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const keyOf = r => [r.birth_date || "", r.cvkk_date || "", String(r.address || "").trim().toLowerCase()].join("|");
-/* GEO-BEGIN */
-try { localStorage.removeItem("geo_cache_v1"); } catch {}   // старый кэш содержал неточные ответы
+try { localStorage.removeItem("geo_cache_v1"); } catch {}  
 let geoCache = {};
 try { geoCache = JSON.parse(localStorage.getItem("geo_cache_v2") || "{}"); } catch {}
 const saveCache = () => { try { localStorage.setItem("geo_cache_v2", JSON.stringify(geoCache)); } catch { geoCache = {}; } };
@@ -840,7 +839,7 @@ const stemTok = t => {
 };
 const toks = s => ruNorm(s).split(" ").filter(t => t && !GEO_STOP.has(t)).map(stemTok);
 const KIND_STEM = { "улица": "улиц", "переулок": "переул", "проспект": "проспект", "бульвар": "бульвар", "шоссе": "шоссе", "проезд": "проезд", "микрорайон": "микрорайон", "площадь": "площад", "набережная": "набереж", "тупик": "тупик" };
-function kindConflict(roadText, kind, streetToks) {       // «переулок» вместо «улицы» и наоборот
+function kindConflict(roadText, kind, streetToks) {       
   const want = KIND_STEM[kind] || "улиц";
   const rest = ruNorm(roadText).split(" ").filter(w => !streetToks.includes(stemTok(w))).join(" ");
   if (rest.includes(want)) return false;
@@ -857,7 +856,7 @@ async function search(q) {
   const key = params.toString();
   if (key in geoCache) return geoCache[key];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const wait = 1100 - (Date.now() - lastNominatim);   // не чаще 1 запроса в секунду
+    const wait = 1100 - (Date.now() - lastNominatim); 
     if (wait > 0) await sleep(wait);
     lastNominatim = Date.now();
     const r = await fetch("https://nominatim.openstreetmap.org/search?" + key);
@@ -890,7 +889,7 @@ function evalCand(c, want) {
     conflict: roadOk && kindConflict(roadText, want.kind, want.streetToks)
   };
 }
-// Выбор лучшего результата, который действительно подходит по улице, дому и городу
+
 function pickBest(cands, want, level) {
   let best = null, bestScore = 0;
   for (const c of cands) {
@@ -933,7 +932,6 @@ async function geocodeRecord(g) {
   const c = pickBest(await run(`${place}, ${areaTxt ? areaTxt + ", " : ""}${state}`), want, "place");
   return c ? res(c, "населённый пункт") : null;
 }
-/* GEO-END */
 
 let impList = [], impStop = false, impRunning = false, impFailed = [];
 const impDlg = $("importDlg");
@@ -1066,7 +1064,6 @@ async function runRefine() {
 }
 $("impRefine").addEventListener("click", () => runRefine());
 
-/* ---------- Старт и синхронизация ---------- */
 async function loadAll() {
   try {
     legend = await store.listLegend();
